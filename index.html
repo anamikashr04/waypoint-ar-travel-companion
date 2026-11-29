@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAYPOINT – Station Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, plain, predictable — a travel companion, not a game
+   IDEA: the WAYPOINT card + folio, carried onto the phone
+   PICTURE: a schematic 3D miniature of the "station" (Room 439, Level 4) with the route drawn on it
+   COLOUR and TYPE: WAYPOINT forest green + mustard on warm cream; Inter, large and sentence case
+   LAYOUT: one task per screen, big buttons, the same bar at the bottom of every screen */
+:root{color-scheme:light;--g:#174C3A;--gd:#103B2C;--y:#F2C230;--c:#FFF8E9;--b:#EAF2F8;--ink:#17202A;--mut:#4a5560;--line:#d9d1bd;--fs:17px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--c);color:var(--ink);font:var(--fs)/1.5 Inter,Arial,Helvetica,sans-serif;overflow-x:clip}
+body.big{--fs:20px}
+button,input{font:inherit}
+.top{display:flex;align-items:center;gap:10px;padding:14px 18px;background:var(--g);color:#fff}
+.top svg{flex:none}
+.top b{font-weight:800;letter-spacing:.04em;font-size:20px}
+.top span{font-size:13px;opacity:.85;margin-left:auto;text-align:right;line-height:1.25}
+main{max-width:760px;margin:0 auto;padding:16px 16px 110px}
+h1{font-size:clamp(26px,6vw,34px);line-height:1.1;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px}
+.mut{color:var(--mut);font-size:.88em}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.tile{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:16px;border-radius:18px;border:2px solid var(--g);background:#fff;color:var(--ink);text-align:left;cursor:pointer;min-height:118px}
+.tile.y{background:var(--y);border-color:var(--y)}
+.tile.g{background:var(--g);color:#fff}
+.tile b{font-size:1.02em;line-height:1.2}
+.tile small{font-size:.8em;opacity:.85;line-height:1.3}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 18px;border-radius:14px;border:2px solid var(--g);background:#fff;color:var(--g);font-weight:600;cursor:pointer}
+.btn.p{background:var(--g);color:#fff}
+.btn.y{background:var(--y);border-color:var(--y);color:var(--ink)}
+.btn:focus-visible,.tile:focus-visible,.seg button:focus-visible{outline:4px solid var(--y);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.row .btn{flex:1 1 140px}
+.seg{display:flex;background:#fff;border:2px solid var(--g);border-radius:14px;overflow:hidden}
+.seg button{flex:1;min-height:48px;border:0;background:#fff;color:var(--g);font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.note{background:var(--b);border-radius:14px;padding:12px 14px;font-size:.86em;color:#20323f;margin:12px 0}
+.fig{position:relative;height:min(62vh,440px);background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig .tag{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border-radius:10px;padding:4px 9px;font-size:12px;color:var(--mut)}
+.zone{display:none;margin-top:12px;background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden}
+.zone.on{display:block}
+.zone img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.zone div{padding:12px 14px}
+/* stepper */
+.slider{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0 12px}
+.slider i{display:block;height:10px;border-radius:5px;background:#e6dfcc}
+.slider i.done{background:var(--g)}.slider i.now{background:var(--y);outline:2px solid var(--g)}
+.stagenames{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mut);text-align:center;margin-top:-8px;margin-bottom:10px;line-height:1.2}
+.stagenames b{color:var(--ink)}
+.step{background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden}
+.step img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#ddd}
+.step .in{padding:14px 16px}
+.card{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:6px 10px 6px 6px;font-weight:700;font-size:.85em;margin-bottom:8px}
+.card.g{background:var(--g);color:#fff}.card.y{background:var(--y);color:var(--ink)}
+.card .ic{width:34px;height:34px;border-radius:8px;background:var(--c);display:grid;place-items:center}
+.lab{font-weight:700;color:var(--g);font-size:.8em;text-transform:none;margin:10px 0 2px}
+ul.n{margin:0;padding-left:20px}ul.n li{margin:2px 0}
+.count{font-weight:700;color:var(--g)}
+/* help */
+.help{background:var(--y);border-radius:22px;padding:24px 20px;text-align:left}
+.help .big{font-size:clamp(30px,8vw,46px);line-height:1.08;font-weight:800;margin:0 0 12px}
+.help .mid{font-size:clamp(20px,5vw,26px);line-height:1.25;font-weight:600;margin:0 0 14px}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.field input{min-height:50px;border-radius:12px;border:2px solid var(--g);padding:8px 12px;font-size:17px;background:#fff}
+ol.big{padding-left:22px;margin:8px 0}ol.big li{margin:10px 0;padding-left:4px}
+/* AR */
+.ar{position:relative;background:#000;border-radius:18px;overflow:hidden;height:min(70vh,520px)}
+.ar video,.ar canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ar .msg{position:absolute;left:10px;right:10px;top:10px;background:rgba(255,248,233,.94);border-radius:12px;padding:8px 12px;font-size:14px}
+.ar .idle{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px}
+/* bottom bar */
+nav.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.bar button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;border:0;background:none;color:var(--g);font-size:12px;font-weight:600;cursor:pointer;border-radius:12px}
+nav.bar button.help{background:var(--y);color:var(--ink)}
+.set{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.set label{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:48px;font-size:.9em}
+.set input{width:22px;height:22px;accent-color:var(--g)}
+footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.2A7 7 0 0 0 5 9.8C5 14.8 12 22 12 22z" fill="#F2C230" stroke="#103B2C" stroke-width="2"/><circle cx="12" cy="9.8" r="2.6" fill="#103B2C"/></symbol>
+  <symbol id="i-lift" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="#174C3A" stroke-width="2"/><path d="M12 3v18" stroke="#174C3A" stroke-width="2"/><path d="M7 10l1.5-2 1.5 2zM14 14l1.5 2 1.5-2z" fill="#174C3A" stroke="#174C3A" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="#174C3A" stroke-width="2" stroke-dasharray="3 2"/><path d="M12 8.5v7M8.5 12h7" stroke="#174C3A" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z" fill="none" stroke="#174C3A" stroke-width="2" stroke-linejoin="round" transform="rotate(-12 12 12)"/><path d="M8 11h6M8 14h4" stroke="#174C3A" stroke-width="2" stroke-linecap="round" transform="rotate(-12 12 12)"/></symbol>
+  <symbol id="i-gate" viewBox="0 0 24 24"><path d="M5 21V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v15" fill="none" stroke="#174C3A" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="#174C3A"/><path d="M12 12.5v5M9.5 21l2.5-3.5 2.5 3.5" stroke="#174C3A" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" fill="none" stroke="#174C3A" stroke-width="2"/><rect x="7.5" y="6" width="9" height="4" rx="1" fill="#F2C230" stroke="#174C3A" stroke-width="1.5"/><circle cx="9" cy="13.5" r="1" fill="#174C3A"/><circle cx="15" cy="13.5" r="1" fill="#174C3A"/><path d="M8 20l2-3M16 20l-2-3" stroke="#174C3A" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-quiet" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#174C3A" stroke-width="2"/><rect x="3" y="13" width="5" height="7" rx="2" fill="#F2C230" stroke="#174C3A" stroke-width="1.5"/><rect x="16" y="13" width="5" height="7" rx="2" fill="#F2C230" stroke="#174C3A" stroke-width="1.5"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11V4a1.5 1.5 0 0 1 3 0v7V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4-1.4-5.4-3.6L3.8 14a1.5 1.5 0 0 1 2.4-1.8L8 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-change" viewBox="0 0 24 24"><path d="M12 3l10 17H2z" fill="#F2C230" stroke="#103B2C" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5" stroke="#103B2C" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.3" fill="#103B2C"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 18h4v-4h4v-4h4V6h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><rect x="10" y="14" width="4" height="6" fill="currentColor"/></symbol>
+ </defs>
+</svg>
+
+<header class="top">
+ <svg width="26" height="26"><use href="#i-pin"/></svg>
+ <b>WAYPOINT</b>
+ <span>Demo station<br>Room 439 · Level 4</span>
+</header>
+
+<main>
+<!-- HOME -->
+<section class="view" id="v-home">
+ <h1>Know the way before you go.</h1>
+ <p>This preview shows the route from the lift on Level 4 to Room 439, step by step, with photos of each place.</p>
+ <div class="note"><b>Prototype demo.</b> Room 439 at NIFT Mumbai stands in for a metro station. The 3D layout is a schematic, not to scale. There is no live positioning and no real-time updates.</div>
+ <div class="grid">
+  <button class="tile g" data-go="preview"><svg width="30" height="30" style="color:#F2C230"><use href="#i-cube"/></svg><b>See the station</b><small>3D miniature with the route</small></button>
+  <button class="tile" data-go="walk"><svg width="30" height="30" style="color:#174C3A"><use href="#i-steps"/></svg><b>Walk the route</b><small>One step at a time, with photos</small></button>
+  <button class="tile" data-go="ar"><svg width="30" height="30" style="color:#174C3A"><use href="#i-cam"/></svg><b>AR on my card</b><small>Point the camera at the WAYPOINT QR card</small></button>
+  <button class="tile y" data-go="change"><svg width="30" height="30"><use href="#i-change"/></svg><b>Plan changed?</b><small>What to do next</small></button>
+ </div>
+ <h2 style="margin-top:22px">Choose your route</h2>
+ <div class="seg" role="group" aria-label="Route">
+  <button data-route="main" aria-pressed="true">Direct route</button>
+  <button data-route="quiet" aria-pressed="false">With a quiet break</button>
+ </div>
+ <p class="mut" style="margin-top:8px" id="routeSummary"></p>
+ <div class="set">
+  <label><input type="checkbox" id="optBig"> Larger text</label>
+  <label><input type="checkbox" id="optCalm"> Calm mode (no moving parts)</label>
+  <label><input type="checkbox" id="optVoice"> Read steps aloud</label>
+ </div>
+ <footer>WAYPOINT · A multi-sensory journey companion for neurodivergent travellers. Photos: Level 4, NIFT Mumbai. Individual design intervention, Inclusive Design Module.<br>Anamika Shrivastava (MD/25/43)</footer>
+</section>
+
+<!-- PREVIEW -->
+<section class="view" id="v-preview">
+ <h1>The station at a glance</h1>
+ <p class="mut">Drag to turn the model. Tap a place to see its photo.</p>
+ <div class="fig" id="fig"><canvas id="cv"></canvas><span class="tag">Schematic · not to scale</span></div>
+ <div class="row">
+  <button class="btn" id="rotL" aria-label="Turn left">⟲ Turn</button>
+  <button class="btn" id="rotR" aria-label="Turn right">Turn ⟳</button>
+  <button class="btn p" data-go="walk">Walk the route →</button>
+ </div>
+ <div class="zone" id="zone"><img id="zImg" alt=""><div><h2 id="zName"></h2><p id="zText"></p></div></div>
+</section>
+
+<!-- WALK -->
+<section class="view" id="v-walk">
+ <p class="count" id="sCount"></p>
+ <div class="slider" id="slider" aria-hidden="true"></div>
+ <div class="stagenames" id="stagenames"></div>
+ <article class="step">
+  <img id="sImg" alt="">
+  <div class="in">
+   <span class="card" id="sCard"></span>
+   <h2 id="sTitle"></h2>
+   <p class="lab">What to do</p><p id="sDo"></p>
+   <p class="lab">What you may notice here</p><ul class="n" id="sNotice"></ul>
+  </div>
+ </article>
+ <div class="row">
+  <button class="btn" id="prev">← Back</button>
+  <button class="btn p" id="next">Next →</button>
+ </div>
+ <div class="row" style="margin-top:0"><button class="btn" id="speak">Read this step aloud</button></div>
+</section>
+
+<!-- AR -->
+<section class="view" id="v-ar">
+ <h1>AR on your card</h1>
+ <p class="mut">Point the camera at the QR code on your WAYPOINT AR card. The miniature station appears on the card.</p>
+ <div class="ar" id="arBox">
+  <video id="vid" playsinline muted></video><canvas id="arCv"></canvas>
+  <div class="idle" id="arIdle"><div><p>Camera is off.</p><button class="btn y" id="arStart">Start camera</button></div></div>
+  <div class="msg" id="arMsg" hidden></div>
+ </div>
+ <div class="row"><button class="btn" id="arStop">Stop camera</button><button class="btn p" data-go="walk">Walk the route →</button></div>
+ <div class="note">How it works: the QR code opens this page, and the same printed code is used as the marker. Where the browser can read QR codes from the camera (Chrome on Android), the model follows the card. Elsewhere, the model is shown in the middle of the camera view without tracking.</div>
+</section>
+
+<!-- CHANGE -->
+<section class="view" id="v-change">
+ <h1>Plan changed? That's okay.</h1>
+ <ol class="big">
+  <li><b>Pause where you are safe.</b> Step to the side, away from the doors and walkway. <span class="mut">(Card: Wait Here)</span></li>
+  <li><b>Take a break if you need one.</b> The lounge on this floor has seating. <span class="mut">(Card: Quiet Space)</span></li>
+  <li><b>Look at the route again.</b> Open the station view and choose the route with a quiet break.</li>
+  <li><b>Ask for help.</b> Show your Need Help screen to a staff member or faculty. <span class="mut">(Card: Need Help)</span></li>
+ </ol>
+ <div class="row">
+  <button class="btn" data-go="preview">See the station</button>
+  <button class="btn y" data-go="help">Show Need Help</button>
+ </div>
+</section>
+
+<!-- HELP -->
+<section class="view" id="v-help">
+ <div class="help" aria-live="polite">
+  <p class="big">I need some help.</p>
+  <p class="mid" id="hMsg">Please speak clearly and give me simple directions.</p>
+  <p class="mid">I am going to: <span id="hDest">Room 439</span></p>
+ </div>
+ <div class="field"><label for="inMsg"><b>Edit my message</b></label><input id="inMsg" maxlength="120"></div>
+ <div class="field"><label for="inDest"><b>Where I am going</b></label><input id="inDest" maxlength="60"></div>
+ <p class="mut">Your words stay on this phone only.</p>
+</section>
+</main>
+
+<nav class="bar">
+ <button data-go="home"><svg width="24" height="24"><use href="#i-home"/></svg>Home</button>
+ <button data-go="preview"><svg width="24" height="24"><use href="#i-cube"/></svg>Station</button>
+ <button data-go="walk"><svg width="24" height="24"><use href="#i-steps"/></svg>Route</button>
+ <button data-go="help" class="help"><svg width="24" height="24"><use href="#i-hand"/></svg>Need help</button>
+</nav>
+
+<script>
+{
+/* ---------- DATA (edit here) ---------- */
+const STAGES=['Plan','Enter','Ticketing','Platform','On train','Arrive'];
+// plan coordinates in metres-ish (schematic). x→ east, y→ south. h = height for the model.
+const ZONES=[
+ {id:'lift',name:'Lift',x:0,y:0,w:3,d:3,h:3,col:'#174C3A',img:'lift',text:'Lift up to Level 4. A floor-number display sits beside the doors.'},
+ {id:'atrium',name:'Corridor',x:3.4,y:-0.5,w:10.2,d:4,h:0.25,col:'#E9E2CF',img:'atrium',text:'Wide corridor with a patterned glossy floor, large wall graphics and plants.'},
+ {id:'lounge',name:'Lounge',x:3.4,y:4.2,w:5.2,d:4,h:.6,col:'#F2C230',img:'lounge',text:'Quiet seating with sofas and armchairs, behind a glass door.'},
+ {id:'lockers',name:'Lockers',x:8,y:-0.6,w:3.4,d:.8,h:2.2,col:'#d8d2c2',img:'lockers',text:'A long row of lockers. The lower row can be reached while seated.'},
+ {id:'door',name:'Door 439',x:13.6,y:1.2,w:0.5,d:2,h:2.4,col:'#103B2C',img:'door',text:'Double door with a purple “439” sign and long pull handles.'},
+ {id:'room',name:'Room 439',lx:17,ly:-1.9,x:14.3,y:-2.5,w:10,d:9,h:0.25,col:'#EAF2F8',img:'room',text:'Classroom with long desks, a projector screen and whiteboards.'},
+ {id:'desks',name:'',x:16,y:-1.2,w:7,d:1,h:0.9,col:'#2d2a28',img:'classroom',text:'Rows of long desks facing the screen.'},
+ {id:'desks2',name:'',x:16,y:1.3,w:7,d:1,h:0.9,col:'#2d2a28',img:'classroom',text:'Rows of long desks facing the screen.'},
+ {id:'seat',name:'Your seat',x:19.6,y:3.6,w:1.2,d:1.2,h:1.1,col:'#F2C230',img:'seat',text:'Your seat at the desk.'},
+];
+const STEPS={
+ lift:{img:'lift',title:'Take the lift to Level 4',card:['Escalator / Lift','i-lift','g'],stage:1,
+  do:'Wait for the doors to open fully before you move. Get out at Level 4.',
+  notice:['An enclosed space with metal walls and rails.','A floor-number display beside the lift doors.','The doors close on their own.']},
+ atrium:{img:'atrium',title:'Follow the corridor',card:['Custom: Corridor','i-plus','y'],stage:1,
+  do:'Leave the lift lobby and follow the wide corridor, past the wall graphics and plants.',
+  notice:['A glossy, patterned floor that reflects light.','Large, colourful posters and graphics on the walls.','Other people may be walking through.']},
+ lounge:{img:'lounge',title:'Optional: take a quiet break',card:['Quiet Space','i-quiet','y'],stage:1,
+  do:'If you need a pause before class, sit in the lounge for as long as you need.',
+  notice:['Sofas and armchairs.','A glass door separates it from the corridor.','A wooden floor and softer furnishings.']},
+ lockers:{img:'lockers',title:'Store your bag (if you want)',card:['Ticketing (stand-in)','i-ticket','y'],stage:2,
+  do:'Use a locker if you want to leave your bag. Note your locker number.',
+  notice:['A long row of lockers that look the same.','The lower row can be reached while seated.','Locker doors swing open into the walkway.']},
+ door:{img:'door',title:'Find Door 439',card:['Security Check (stand-in)','i-gate','g'],stage:3,
+  do:'Look for the purple sign that says 439. Pull the long handle to open the door.',
+  notice:['A plant stands beside the door.','A narrow glass strip lets you see inside.','The door may need a firm pull and can swing back.']},
+ room:{img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
+  do:'Inside, the desks are in long rows facing the projector screen and whiteboards.',
+  notice:['Bright ceiling lights and a shiny floor.','Ceiling fans may be running.','Pinboards full of notes on the walls.']},
+ seat:{img:'seat',title:'Reach your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
+  do:'Choose your seat. The gaps between the desks are narrow, so move chairs gently if you need to.',
+  notice:['Chairs and bags may be in the aisle.','You have arrived. Well done.']},
+};
+const ROUTES={
+ main:{label:'Direct route',steps:['lift','atrium','lockers','door','room','seat'],
+  path:[[1.5,1.5],[3.4,1.5],[7.4,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
+ quiet:{label:'With a quiet break',steps:['lift','atrium','lounge','lockers','door','room','seat'],
+  path:[[1.5,1.5],[3.4,1.5],[5.8,1.5],[5.8,5.6],[5.8,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
+};
+
+/* ---------- STATE ---------- */
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem('wp-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wp-'+k,JSON.stringify(v))}catch(e){}}};
+let route=store.get('route','main'), stepIx=0;
+let calm=store.get('calm',matchMedia('(prefers-reduced-motion: reduce)').matches);
+let voice=store.get('voice',false), big=store.get('big',false);
+
+/* ---------- VIEWS ---------- */
+const views=['home','preview','walk','ar','change','help'];
+function show(v){
+ if(!views.includes(v))v='home';
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+ if(location.hash.slice(1)!==v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}
+ window.scrollTo(0,0);
+ if(v==='preview')requestAnimationFrame(sizeCv);
+ if(v==='walk')renderStep();
+ if(v!=='ar')stopCam();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* ---------- ROUTE + SETTINGS ---------- */
+function setRoute(r){route=r;store.set('route',r);stepIx=0;
+ document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===r));
+ $('#routeSummary').textContent=ROUTES[r].steps.map(s=>STEPS[s].title.replace('Optional: ','')).join('  →  ');
+ draw();}
+document.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>setRoute(b.dataset.route)));
+$('#optBig').checked=big;$('#optCalm').checked=calm;$('#optVoice').checked=voice;document.body.classList.toggle('big',big);
+$('#optBig').addEventListener('change',e=>{big=e.target.checked;store.set('big',big);document.body.classList.toggle('big',big);sizeCv()});
+$('#optCalm').addEventListener('change',e=>{calm=e.target.checked;store.set('calm',calm)});
+$('#optVoice').addEventListener('change',e=>{voice=e.target.checked;store.set('voice',voice)});
+
+/* ---------- WALKTHROUGH ---------- */
+const sl=$('#slider');sl.innerHTML=STAGES.map(()=>'<i></i>').join('');
+$('#stagenames').innerHTML=STAGES.map(s=>'<span>'+s+'</span>').join('');
+function renderStep(){
+ const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));
+ const s=STEPS[ids[stepIx]];
+ $('#sCount').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+ROUTES[route].label;
+ [...sl.children].forEach((e,i)=>{e.className=i<s.stage?'done':i===s.stage?'now':''});
+ [...$('#stagenames').children].forEach((e,i)=>e.innerHTML=i===s.stage?'<b>'+STAGES[i]+'</b>':STAGES[i]);
+ $('#sImg').src='img/'+s.img+'.jpg';$('#sImg').alt='Photo: '+s.title;
+ $('#sCard').className='card '+s.card[2];
+ $('#sCard').innerHTML='<span class="ic"><svg width="24" height="24"><use href="#'+s.card[1]+'"/></svg></span>Card: '+s.card[0];
+ $('#sTitle').textContent=s.title;$('#sDo').textContent=s.do;
+ $('#sNotice').innerHTML=s.notice.map(n=>'<li>'+n+'</li>').join('');
+ $('#prev').disabled=stepIx===0;
+ $('#next').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';
+ if(voice)speak();
+}
+$('#prev').addEventListener('click',()=>{stepIx--;renderStep()});
+$('#next').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if(stepIx<n-1){stepIx++;renderStep()}else{stepIx=0;show('home')}});
+function speak(){try{const s=STEPS[ROUTES[route].steps[stepIx]];speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.title+'. '+s.do);u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+$('#speak').addEventListener('click',speak);
+addEventListener('keydown',e=>{if(!$('#v-walk').classList.contains('on'))return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft'&&stepIx>0)$('#prev').click()});
+
+/* ---------- 3D MINIATURE (own renderer, no libraries) ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');let theta=-0.35,W=0,H=0,dpr=1,polys=[],tDot=0;
+const B={x0:-0.5,y0:-3,x1:24.8,y1:8.5};const CX=(B.x0+B.x1)/2,CY=(B.y0+B.y1)/2;
+let thetaSet=false;function sizeCv(){const r=cv.getBoundingClientRect();if(!r.width)return;if(!thetaSet){theta=r.height>r.width*1.1?.62:-.35;thetaSet=true}dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw()}
+new ResizeObserver(sizeCv).observe($('#fig'));
+function proj(x,y,z,o){const c=Math.cos(o.t),s=Math.sin(o.t),X=(x-CX)*c-(y-CY)*s,Y=(x-CX)*s+(y-CY)*c;return[o.cx+(X-Y)*o.k*.866,o.cy+(X+Y)*o.k*.5-z*o.k,X+Y]}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;r=Math.round(r*f);g=Math.round(g*f);b=Math.round(b*f);return'rgb('+Math.min(255,r)+','+Math.min(255,g)+','+Math.min(255,b)+')'}
+function poly(c,pts,fill,stroke){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke()}}
+function scene(c,o,labels){
+ polys=[];
+ // floor slab
+ const f=[[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]];
+ poly(c,f.map(p=>proj(p[0],p[1],-.35,o)),'#cfc6b0');poly(c,f.map(p=>proj(p[0],p[1],0,o)),'#F6EFDD','#d9d1bd');
+ const boxes=ZONES.map(z=>({z,dep:proj(z.x+z.w/2,z.y+z.d/2,0,o)[2]})).sort((a,b)=>a.dep-b.dep);
+ // flat zones first
+ for(const {z} of boxes.filter(b=>b.z.h<.3))drawBox(c,z,o);
+ drawRoute(c,o);
+ for(const {z} of boxes.filter(b=>b.z.h>=.3))drawBox(c,z,o);
+ if(labels)for(const {z} of boxes)if(z.name){const p=proj(z.lx??z.x+z.w/2,z.ly??z.y+z.d/2,z.h+.2,o);pill(c,z.name,p[0],p[1]-6,o.k)}
+}
+function drawBox(c,z,o){
+ const P=(x,y,h)=>proj(x,y,h,o);const x0=z.x,y0=z.y,x1=z.x+z.w,y1=z.y+z.d,h=z.h;
+ const sides=[[[x0,y0],[x1,y0],0,-1],[[x1,y0],[x1,y1],1,0],[[x1,y1],[x0,y1],0,1],[[x0,y1],[x0,y0],-1,0]];
+ const ct=Math.cos(o.t),st=Math.sin(o.t);
+ for(const [a,b,nx,ny] of sides){const NX=nx*ct-ny*st,NY=nx*st+ny*ct;if(NX+NY<=0)continue;
+  poly(c,[P(a[0],a[1],0),P(b[0],b[1],0),P(b[0],b[1],h),P(a[0],a[1],h)],shade(z.col,NX>NY?.78:.9),'rgba(0,0,0,.12)')}
+ const top=[P(x0,y0,h),P(x1,y0,h),P(x1,y1,h),P(x0,y1,h)];poly(c,top,z.col,'rgba(0,0,0,.15)');polys.push({z,top});
+}
+function pathPts(o){return ROUTES[route].path.map(p=>proj(p[0],p[1],.3,o))}
+function drawRoute(c,o){
+ const pts=pathPts(o);c.lineJoin='round';c.lineCap='round';
+ c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle='#103B2C';c.lineWidth=Math.max(6,o.k*.55);c.stroke();
+ c.strokeStyle='#F2C230';c.lineWidth=Math.max(3,o.k*.3);c.setLineDash([o.k*.6,o.k*.4]);c.stroke();c.setLineDash([]);
+ // start + end markers
+ const s=pts[0],e=pts[pts.length-1];
+ c.fillStyle='#103B2C';c.beginPath();c.arc(s[0],s[1],Math.max(5,o.k*.35),0,7);c.fill();
+ c.fillStyle='#F2C230';c.strokeStyle='#103B2C';c.lineWidth=2;c.beginPath();c.arc(e[0],e[1],Math.max(6,o.k*.45),0,7);c.fill();c.stroke();
+ // moving dot
+ if(o.dot!=null){const L=[];let tot=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
+  let want=o.dot*tot,i=0;while(i<L.length-1&&want>L[i]){want-=L[i];i++}const r=L[i]?want/L[i]:0;
+  const x=pts[i][0]+(pts[i+1][0]-pts[i][0])*r,y=pts[i][1]+(pts[i+1][1]-pts[i][1])*r;
+  c.fillStyle='#fff';c.strokeStyle='#103B2C';c.lineWidth=3;c.beginPath();c.arc(x,y,Math.max(5,o.k*.38),0,7);c.fill();c.stroke()}
+}
+function pill(c,t,x,y,k){const fs=Math.max(11,Math.min(15,k*.75));c.font='600 '+fs+'px Inter,Arial,sans-serif';const w=c.measureText(t).width+12,h=fs+8;
+ c.fillStyle='rgba(255,255,255,.95)';c.strokeStyle='#174C3A';c.lineWidth=1.5;c.beginPath();c.roundRect?c.roundRect(x-w/2,y-h,w,h,6):c.rect(x-w/2,y-h,w,h);c.fill();c.stroke();
+ c.fillStyle='#17202A';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y-h/2+.5)}
+function fitO(w,h,t,pad){const o={t,k:1,cx:0,cy:0};let a=1e9,b=-1e9,c=1e9,d=-1e9;
+ for(const [x,y] of [[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]])for(const z of [-.35,3.4]){const p=proj(x,y,z,o);a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+ const k=Math.min(w*pad/(b-a),h*pad/(d-c));return{t,k,cx:w/2-(a+b)/2*k,cy:h/2-(c+d)/2*k}}
+function fitK(w,h){return fitO(w,h,theta,.9).k}
+function draw(){if(!W)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const o=fitO(W,H,theta,.92);o.dot=calm?null:tDot;scene(ctx,o,true)}
+(function loop(){if($('#v-preview').classList.contains('on')&&!calm){tDot=(tDot+.0025)%1;draw()}requestAnimationFrame(loop)})();
+// drag to rotate, tap to pick
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,t:theta,moved:false};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>4)drag.moved=true;theta=drag.t+dx*.008;draw()});
+cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
+function inside(pt,pl){let c=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const a=pl[i],b=pl[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function pick(e){const r=cv.getBoundingClientRect(),pt=[e.clientX-r.left,e.clientY-r.top];
+ for(let i=polys.length-1;i>=0;i--)if(inside(pt,polys[i].top)){const z=polys[i].z;$('#zone').classList.add('on');$('#zImg').src='img/'+z.img+'.jpg';$('#zImg').alt='Photo: '+(z.name||'Desks');$('#zName').textContent=z.name||'Desks';$('#zText').textContent=z.text;$('#zone').scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'});return}}
+$('#rotL').addEventListener('click',()=>{theta-=Math.PI/4;draw()});$('#rotR').addEventListener('click',()=>{theta+=Math.PI/4;draw()});
+
+/* ---------- AR: camera + QR-card marker ---------- */
+const vid=$('#vid'),ac=$('#arCv'),actx=ac.getContext('2d');let stream=null,det=null,anchor=null,lastDet=0,raf=0;
+function arMsg(t){const m=$('#arMsg');m.hidden=!t;m.textContent=t||''}
+async function startCam(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){arMsg('This browser cannot open the camera here. Open the WAYPOINT link directly in Chrome or Safari.');return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}
+ catch(e){arMsg('Camera was not allowed. Open this page directly (scan the QR code) and allow the camera.');return}
+ vid.srcObject=stream;await vid.play().catch(()=>{});$('#arIdle').style.display='none';
+ if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']});arMsg('Looking for your WAYPOINT card…')}catch(e){det=null}}
+ if(!det)arMsg('Marker tracking is not available in this browser, so the model is shown without tracking.');
+ loopAR();
+}
+function stopCam(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null;$('#arIdle').style.display='';arMsg('');anchor=null}
+async function loopAR(){
+ if(!stream)return;const r=ac.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
+ if(ac.width!==Math.round(r.width*d)){ac.width=r.width*d;ac.height=r.height*d}
+ const now=performance.now();
+ if(det&&now-lastDet>120&&vid.readyState>=2){lastDet=now;try{const codes=await det.detect(vid);
+  if(codes.length){const q=codes[0].cornerPoints;const vw=vid.videoWidth,vh=vid.videoHeight,sc=Math.max(r.width/vw,r.height/vh),ox=(r.width-vw*sc)/2,oy=(r.height-vh*sc)/2;
+   const P=q.map(p=>[p.x*sc+ox,p.y*sc+oy]);const cx=P.reduce((a,p)=>a+p[0],0)/4,cy=P.reduce((a,p)=>a+p[1],0)/4;
+   const size=(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1])+Math.hypot(P[2][0]-P[3][0],P[2][1]-P[3][1]))/2;
+   const ang=Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]);
+   const t={x:cx,y:cy,s:size,a:ang,seen:now};anchor=anchor?{x:anchor.x+(t.x-anchor.x)*.5,y:anchor.y+(t.y-anchor.y)*.5,s:anchor.s+(t.s-anchor.s)*.5,a:t.a,seen:now}:t;
+   arMsg('Card found. Turn the card to turn the station.')}
+  else if(anchor&&now-anchor.seen>1500){anchor=null;arMsg('Looking for your WAYPOINT card…')}}catch(e){}}
+ actx.setTransform(d,0,0,d,0,0);actx.clearRect(0,0,r.width,r.height);
+ let o;
+ if(anchor){o={t:-.35-anchor.a,k:anchor.s/7,cx:anchor.x,cy:anchor.y-anchor.s*.9,dot:calm?null:(now/6000)%1};
+  actx.strokeStyle='#F2C230';actx.lineWidth=4;actx.strokeRect(anchor.x-anchor.s/2,anchor.y-anchor.s/2,anchor.s,anchor.s)}
+ else if(!det){o=fitO(r.width,r.height,-.35+Math.sin(now/4000)*(calm?0:.3),.85);o.dot=calm?null:(now/6000)%1}
+ if(o)scene(actx,o,true);
+ raf=requestAnimationFrame(loopAR);
+}
+$('#arStart').addEventListener('click',startCam);$('#arStop').addEventListener('click',stopCam);
+
+/* ---------- NEED HELP ---------- */
+const hm=store.get('hmsg','Please speak clearly and give me simple directions.'),hd=store.get('hdest','Room 439');
+$('#inMsg').value=hm;$('#inDest').value=hd;$('#hMsg').textContent=hm;$('#hDest').textContent=hd;
+$('#inMsg').addEventListener('input',e=>{$('#hMsg').textContent=e.target.value;store.set('hmsg',e.target.value)});
+$('#inDest').addEventListener('input',e=>{$('#hDest').textContent=e.target.value;store.set('hdest',e.target.value)});
+
+setRoute(route);show(location.hash.slice(1)||'home');
+}
+</script>
+</body>
+</html>
