@@ -44,6 +44,7 @@ p{margin:0 0 10px}
 .seg button{flex:1;min-height:48px;border:0;background:#fff;color:var(--g);font-weight:600;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--g);color:#fff}
 .aw-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.86em;margin:8px 0}.aw-key span{display:inline-flex;align-items:center;gap:6px}.aw-key i{width:18px;height:18px;border-radius:4px;display:inline-block;border:2px solid var(--gd)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tools .btn{min-height:40px;padding:6px 11px;font-size:.82em;border-radius:12px;flex:0 0 auto}
 .note{background:var(--b);border-radius:14px;padding:12px 14px;font-size:.86em;color:#20323f;margin:12px 0}
 .fig{position:relative;height:min(62vh,440px);background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden;touch-action:none}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -194,9 +195,9 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
 <!-- CHANGE -->
 <section class="view" id="v-arrows">
  <h1>Arrow guide</h1>
- <div class="row" style="margin:6px 0"><button class="btn p" id="gStart">Automatic guide: OFF</button><button class="btn" id="gTeach">Teach the route</button></div>
+ <div class="tools"><button class="btn p" id="gStart">Automatic guide: OFF</button><button class="btn" id="gTeach">Teach the route</button></div>
+ <div class="tools"><button class="btn" id="sOn">🔊 Sound: ON</button><button class="btn" id="vDn" aria-label="Quieter">Vol −</button><button class="btn" id="vUp" aria-label="Louder">Vol +</button><button class="btn" id="zDn" aria-label="Smaller arrows">Arrow −</button><button class="btn" id="zUp" aria-label="Bigger arrows">Arrow +</button></div>
  <p class="mut" id="gStat" style="margin:0 0 6px"></p>
- <p class="mut">Hold your phone up and point the camera ahead. An arrow shows which way to go for this step.</p>
  <div class="ar" id="awBox">
   <video id="awVid" playsinline muted></video><canvas id="awCv"></canvas>
   <div class="idle" id="awIdle"><div><p>Camera is off.</p><button class="btn y" id="awStart">Start camera</button></div></div>
@@ -282,19 +283,31 @@ const STEPS={
  room:{dir:'right',say:'Turn right inside the room',img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
   do:'Inside, the desks are in long rows facing the projector screen and whiteboards.',
   notice:['Bright ceiling lights and a shiny floor.','Ceiling fans may be running.','Pinboards full of notes on the walls.']},
- ccurve:{dir:'left',say:'Bear left where the corridor curves',img:'ccurve',title:'Corridor bend',card:['Start / Home','i-pin','g'],stage:0,
-  do:'Start here. The corridor curves gently to the left, past the mannequins and the plant.',
-  notice:['Mannequins and a plant near the bend.','People may come round the bend towards you.']},
- ccorr:{dir:'straight',say:'Walk straight along the corridor',img:'ccorr',title:'Along the corridor',card:['Start / Home','i-pin','g'],stage:0,
-  do:'Walk straight down the corridor. The display boards are on your right.',
+ cpass:{dir:'straight',say:'Go straight through the doorway into the lobby',img:'cpass',title:'Into the lobby',card:['Start / Home','i-pin','g'],stage:0,
+  do:'Start in the short passage. Walk straight through the open doorway into the Level 4 lobby.',
+  notice:['A narrow passage with a door frame ahead.','The lobby beyond is brighter, with large windows.']},
+ clobby:{dir:'left',say:'Turn left in the lobby',img:'clobby',title:'Turn left in the lobby',card:['Start / Home','i-pin','g'],stage:0,
+  do:'In the lobby, turn left. You will see the big red 4 sign and the notice boards on your left.',
+  notice:['A patterned floor with large circles.','Sofas near the windows; people may be sitting there.']},
+ clobby2:{dir:'straight',say:'Walk straight along the lobby, past the lifts',img:'clobby2',title:'Along the lobby',card:['Escalator / Lift','i-lift','y'],stage:1,
+  do:'Walk straight along the lobby. The lifts are on your left and the windows on your right.',
+  notice:['Shiny floor that reflects light.','Lift doors may open as you pass.','Plants along both sides.']},
+ cbend:{dir:'left',say:'At the sculpture, turn left into the corridor',img:'cbend',title:'Turn at the sculpture',card:['Interchange (Change Line)','i-change','y'],stage:1,
+  do:'At the end of the lobby, next to the tall sculpture, turn left into the corridor.',
+  notice:['A tall, colourful sculpture on your right.','A large red and black artwork on the wall.']},
+ ccurve:{dir:'left',say:'Bear left past the mannequins',img:'ccurve',title:'Corridor bend',card:['Interchange (Change Line)','i-change','y'],stage:2,
+  do:'The corridor bends gently to the left, past the mannequins in red and a plant.',
+  notice:['Mannequins in red clothes on your right.','A glass wall and a plant.']},
+ ccorr:{dir:'straight',say:'Walk straight along the corridor',img:'ccorr',title:'Along the corridor',card:['Platform','i-train','g'],stage:2,
+  do:'Walk straight down the long corridor. Display boards stand on your right.',
   notice:['A long, shiny floor that reflects the lights.','Display boards and posters on the right.','People may walk towards you.']},
- cdoor:{dir:'right',say:'Turn right through the door into Room 439',img:'cdoor',title:'Classroom door',card:['Enter (Security Check)','i-gate','g'],stage:1,
-  do:'The classroom door is on your right, next to a plant. Turn right and walk in.',
-  notice:['A plant beside the door.','The door can swing back, so hold it open.']},
- caisle:{dir:'straight',say:'Walk in, past the white table, to the desks',img:'caisle',title:'Inside the room',card:['Platform','i-train','g'],stage:3,
+ cdoor:{dir:'right',say:'Turn right through the classroom door',img:'cdoor',title:'Classroom door',card:['Platform','i-train','g'],stage:3,
+  do:'The classroom door is on your right, next to a plant and a green bin. The sign says Class Room. Turn right and walk in.',
+  notice:['A plant and a green bin beside the door.','The glass door can swing back, so hold it open.']},
+ caisle:{dir:'straight',say:'Walk in, past the white table, to the desks',img:'caisle',title:'Inside the room',card:['On Train','i-train','y'],stage:4,
   do:'Walk past the white table towards the long rows of desks.',
   notice:['Long rows of desks with chairs.','Bright lights and a shiny floor.','Pinboards full of notes on the walls.']},
- cseat:{dir:'left',say:'Turn left: your seat is at the desk with the brown bag',img:'cseat',title:'Your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
+ cseat:{dir:'left',say:'Turn left. Your seat is here, at the desk with the brown bag',img:'cseat',title:'Your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
   do:'Go to the desk with the brown bag on it. Pull the chair out gently and sit down: you have arrived.',
   notice:['A brown bag on the desk marks your place.','You have arrived. Well done.']},
  seat:{dir:'left',say:'Turn left to your seat',img:'seat',title:'Reach your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
@@ -304,7 +317,7 @@ const STEPS={
 const ROUTES={
  main:{label:'Direct route',steps:['lift','atrium','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[7.4,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
- room:{label:'Classroom demo',steps:['ccurve','ccorr','cdoor','caisle','cseat'],path:[[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
+ room:{label:'Classroom demo',steps:['cpass','clobby','clobby2','cbend','ccurve','ccorr','cdoor','caisle','cseat'],path:[[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
  quiet:{label:'With a quiet break',steps:['lift','atrium','lounge','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[5.8,1.5],[5.8,5.6],[5.8,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
 };
@@ -484,7 +497,7 @@ const awVid=$('#awVid'),awc=$('#awCv'),awx=awc.getContext('2d');let awStream=nul
 function awMsg(t){const m=$('#awMsg');m.hidden=!t;m.textContent=t||''}
 const dirOv=store.get('dirs',{});function dirOf(id){return dirOv[id]||STEPS[id].dir}
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const id=ROUTES[route].steps[stepIx];dirOv[id]=b.dataset.dir;store.set('dirs',dirOv);awRender()}));
-const MARK={door:['room',2],turn:['room',3],seat:['room',4]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
+const MARK={door:['room',6],turn:['room',7],seat:['room',8]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
 function gotMarker(txt){const m=/m=(door|turn|seat)/.exec(txt||'');if(!m)return;const [r,i]=MARK[m[1]];seenMark=m[1];seenAt=performance.now();
  if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;segSteps=0;hBuf=[];awRender();if(guided)say(STEPS[ROUTES.room.steps[i]].say)}}
 async function scanMarker(){if(!awStream||awVid.readyState<2)return;const now=performance.now();if(now-lastScan<300)return;lastScan=now;
@@ -501,11 +514,19 @@ $('#awNext').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if
 addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)heading=(360-e.alpha)%360});
 addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null)heading=(360-e.alpha)%360});
 /* guided walk: compass + step counter (dead reckoning), no live positioning */
+let soundOn=store.get('sound',true),vol=store.get('vol',1),asz=store.get('asz',1);
+function sndUI(){$('#sOn').textContent=soundOn?'🔊 Sound: ON':'🔇 Sound: OFF';$('#vDn').disabled=!soundOn||vol<=.21;$('#vUp').disabled=!soundOn||vol>=1}
+setTimeout(()=>{sndUI();
+$('#sOn').addEventListener('click',()=>{soundOn=!soundOn;store.set('sound',soundOn);if(!soundOn)try{speechSynthesis.cancel()}catch(e){};sndUI()});
+$('#vDn').addEventListener('click',()=>{vol=Math.max(.2,Math.round((vol-.2)*10)/10);store.set('vol',vol);sndUI();lastSaid='';say('Volume down')});
+$('#vUp').addEventListener('click',()=>{vol=Math.min(1,Math.round((vol+.2)*10)/10);store.set('vol',vol);sndUI();lastSaid='';say('Volume up')});
+$('#zDn').addEventListener('click',()=>{asz=Math.max(.6,asz-.2);store.set('asz',asz)});
+$('#zUp').addEventListener('click',()=>{asz=Math.min(1.8,asz+.2);store.set('asz',asz)})},0);
 let pendLab='',pendAt=0,heading=null,guided=false,teach=false,base=null,segSteps=0,lastPeak=0,accF=9.8,above=false,lastSaid='',lastSaidAt=0,hBuf=[];
-const DEF_SEG={ccurve:{a:-30,n:4},ccorr:{a:-30,n:12},cdoor:{a:60,n:3},caisle:{a:60,n:7},cseat:{a:-30,n:3}};
+const DEF_SEG={cpass:{a:0,n:5},clobby:{a:-90,n:3},clobby2:{a:-90,n:10},cbend:{a:-160,n:4},ccurve:{a:-185,n:4},ccorr:{a:-180,n:14},cdoor:{a:-90,n:3},caisle:{a:-90,n:7},cseat:{a:-180,n:3}};
 let SEG=Object.assign({},DEF_SEG,store.get('seg',{}));
 const norm=a=>((a%360)+540)%360-180;
-function say(t){if(!t||t===lastSaid&&performance.now()-lastSaidAt<6000)return;lastSaid=t;lastSaidAt=performance.now();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!soundOn)return;if(!t||t===lastSaid&&performance.now()-lastSaidAt<6000)return;lastSaid=t;lastSaidAt=performance.now();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;u.volume=vol;speechSynthesis.speak(u)}catch(e){}}
 async function askSensors(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}}
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const m=Math.hypot(g.x,g.y,g.z);accF=accF*.8+m*.2;const now=performance.now();
  if(!above&&accF>11.2&&now-lastPeak>320){above=true;lastPeak=now;onStep()}else if(above&&accF<10.2)above=false});
@@ -518,7 +539,7 @@ function gStatus(){const el=$('#gStat');if(!el)return;if(!(guided||teach)){el.te
  el.textContent=(teach?'Teaching: walk, and tap "Next point here" at each change. ':'Guided walk on. ')+'Steps in this part: '+segSteps+(guided&&SEG[id]?' of '+SEG[id].n:'')+(heading==null?' · compass not available':'')}
 $('#gStart').addEventListener('click',async()=>{if(guided){guided=false;$('#gStart').textContent='Automatic guide: OFF';gStatus();return}
  await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=heading;teach=false;guided=true;$('#gTeach').textContent='Teach the route';$('#gStart').textContent='Automatic guide: ON';
- if(!awStream)awStart();awRender();say('Guided walk started. '+STEPS.ccurve.say);gStatus()});
+ if(!awStream)awStart();awRender();say('Guided walk started. '+STEPS.cpass.say);gStatus()});
 $('#gTeach').addEventListener('click',async()=>{const ids=ROUTES.room.steps;
  if(!teach){await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=heading;guided=false;teach=true;$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
  const id=ids[stepIx],a=hBuf.length?hBuf.sort((p,q)=>p-q)[hBuf.length>>1]:SEG[id].a;SEG[id]={a:Math.round(a),n:Math.max(1,segSteps)};
@@ -550,29 +571,33 @@ function awLoop(){
  if(!last){
  // floor path
  awx.globalAlpha=up?1:.25;awx.lineCap='round';awx.lineJoin='round';
- awx.beginPath();P.forEach((p,i)=>i?awx.lineTo(p[0],p[1]):awx.moveTo(p[0],p[1]));awx.strokeStyle='rgba(16,59,44,.55)';awx.lineWidth=w*.16;awx.stroke();
+ awx.beginPath();P.forEach((p,i)=>i?awx.lineTo(p[0],p[1]):awx.moveTo(p[0],p[1]));awx.strokeStyle='rgba(16,59,44,.55)';awx.lineWidth=w*.16*asz;awx.stroke();
  // chevrons moving forward, smaller towards the horizon
  const L=[];let tot=0;for(let i=1;i<P.length;i++){const q=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);L.push(q);tot+=q}
  const gap=h*.11,ph=calm?0:(performance.now()/14)%gap;
  for(let t=ph;t<tot-gap*.3;t+=gap){let i=0,rr=t;while(i<L.length-1&&rr>L[i]){rr-=L[i];i++}const a=P[i],b=P[i+1],f=rr/L[i],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;
-  const sz=w*.085*(0.45+0.55*(y/h)),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  const sz=w*.085*asz*(0.45+0.55*(y/h)),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
   awx.save();awx.translate(x,y);awx.rotate(ang);awx.beginPath();awx.moveTo(-sz*.5,-sz*.75);awx.lineTo(sz*.45,0);awx.lineTo(-sz*.5,sz*.75);
   awx.strokeStyle='#103B2C';awx.lineWidth=sz*.62;awx.stroke();awx.strokeStyle=col;awx.lineWidth=sz*.36;awx.stroke();awx.restore()}
  // arrow head at the end
- const e=P[P.length-1],f2=P[P.length-2],an=Math.atan2(e[1]-f2[1],e[0]-f2[0]),hs=w*.09;
+ const e=P[P.length-1],f2=P[P.length-2],an=Math.atan2(e[1]-f2[1],e[0]-f2[0]),hs=w*.09*asz;
  awx.save();awx.translate(e[0],e[1]);awx.rotate(an);awx.beginPath();awx.moveTo(hs,0);awx.lineTo(-hs*.6,-hs*.8);awx.lineTo(-hs*.6,hs*.8);awx.closePath();
  awx.fillStyle=col;awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke();awx.restore();
  // label
  let lab=dir==='straight'?'Go straight':dir==='left'?'Turn left':'Turn right';
- if(ang!=null){const a=Math.abs(ang),sd=ang>0?'right':'left';lab=a<20?'Go straight':a<60?'Turn a little '+sd:a<135?'Turn '+sd:'Turn around';if(!last&&up){if(lab!==pendLab){pendLab=lab;pendAt=performance.now()}else if(performance.now()-pendAt>900)say(lab)}}awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
- const tw=awx.measureText(lab).width+28,th=Math.max(34,w*.08);awx.fillStyle=col;awx.strokeStyle='#103B2C';awx.lineWidth=2;
+ if(ang!=null){const a=Math.abs(ang),sd=ang>0?'right':'left';lab=a<20?'Go straight':a<60?'Turn a little '+sd:a<135?'Turn '+sd:'Turn around';if(!last&&up){if(lab!==pendLab){pendLab=lab;pendAt=performance.now()}else if(performance.now()-pendAt>900)say(lab)}}awx.font='700 '+Math.round(Math.max(16,w*.05*asz))+'px Inter,Arial,sans-serif';
+ const tw=awx.measureText(lab).width+28,th=Math.max(34,w*.08*asz);awx.fillStyle=col;awx.strokeStyle='#103B2C';awx.lineWidth=2;
  awx.beginPath();awx.roundRect?awx.roundRect(w/2-tw/2,14,tw,th,th/2):awx.rect(w/2-tw/2,14,tw,th);awx.fill();awx.stroke();
  awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(lab,w/2,14+th/2+1);awx.globalAlpha=1;
  }
- if(last){if(guided)say('You have arrived. Sit here.');const R=Math.min(w,h)*.2,cx=w/2,cy=h*.5;awx.globalAlpha=.95;awx.fillStyle='#2FBF5B';awx.strokeStyle='#103B2C';awx.lineWidth=5;awx.beginPath();awx.arc(cx,cy,R,0,7);awx.fill();awx.stroke();
-  awx.strokeStyle='#fff';awx.lineWidth=R*.18;awx.lineCap='round';awx.beginPath();awx.moveTo(cx-R*.45,cy);awx.lineTo(cx-R*.1,cy+R*.35);awx.lineTo(cx+R*.5,cy-R*.35);awx.stroke();
-  awx.fillStyle='rgba(255,248,233,.95)';const t2='You have arrived. Sit here.';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';const t2w=awx.measureText(t2).width+28;
-  awx.beginPath();awx.roundRect?awx.roundRect(cx-t2w/2,cy+R+12,t2w,40,20):awx.rect(cx-t2w/2,cy+R+12,t2w,40);awx.fill();awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(t2,cx,cy+R+32);awx.globalAlpha=1}
+ if(last){say('Your seat is here');const t=performance.now()/1000,bob=calm?0:Math.sin(t*4)*h*.03,cx=w/2,aw=w*.22*asz,tip=h*.62+bob;
+  awx.fillStyle='rgba(242,194,48,.25)';awx.beginPath();awx.ellipse(cx,h*.72,w*.3*asz,h*.06*asz,0,0,7);awx.fill();
+  awx.strokeStyle='#F2C230';awx.lineWidth=5;awx.setLineDash([10,8]);awx.beginPath();awx.ellipse(cx,h*.72,w*.3*asz,h*.06*asz,0,0,7);awx.stroke();awx.setLineDash([]);
+  awx.beginPath();awx.moveTo(cx-aw*.3,h*.08+bob);awx.lineTo(cx+aw*.3,h*.08+bob);awx.lineTo(cx+aw*.3,tip-aw*.9);awx.lineTo(cx+aw*.65,tip-aw*.9);awx.lineTo(cx,tip);awx.lineTo(cx-aw*.65,tip-aw*.9);awx.lineTo(cx-aw*.3,tip-aw*.9);awx.closePath();
+  awx.fillStyle='#F2C230';awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=4;awx.stroke();
+  const t2='Your seat is here';awx.font='700 '+Math.round(Math.max(18,w*.06*asz))+'px Inter,Arial,sans-serif';const t2w=awx.measureText(t2).width+32,th2=Math.max(40,w*.1*asz);
+  awx.fillStyle='#F2C230';awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.beginPath();awx.roundRect?awx.roundRect(cx-t2w/2,h*.8,t2w,th2,th2/2):awx.rect(cx-t2w/2,h*.8,t2w,th2);awx.fill();awx.stroke();
+  awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(t2,cx,h*.8+th2/2+1)}
  if(seenMark&&performance.now()-seenAt<1500){awx.fillStyle='rgba(16,59,44,.85)';awx.fillRect(0,h-36,w,36);awx.fillStyle='#fff';awx.font='600 15px Inter,Arial,sans-serif';awx.textAlign='center';awx.fillText('Marker found: '+seenMark.toUpperCase(),w/2,h-18)}
  awRaf=requestAnimationFrame(awLoop)}
 
