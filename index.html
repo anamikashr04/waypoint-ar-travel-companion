@@ -43,6 +43,7 @@ p{margin:0 0 10px}
 .seg{display:flex;background:#fff;border:2px solid var(--g);border-radius:14px;overflow:hidden}
 .seg button{flex:1;min-height:48px;border:0;background:#fff;color:var(--g);font-weight:600;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.aw-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.86em;margin:8px 0}.aw-key span{display:inline-flex;align-items:center;gap:6px}.aw-key i{width:18px;height:18px;border-radius:4px;display:inline-block;border:2px solid var(--gd)}
 .note{background:var(--b);border-radius:14px;padding:12px 14px;font-size:.86em;color:#20323f;margin:12px 0}
 .fig{position:relative;height:min(62vh,440px);background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden;touch-action:none}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -77,6 +78,8 @@ ol.big{padding-left:22px;margin:8px 0}ol.big li{margin:10px 0;padding-left:4px}
 .ar{position:relative;background:#000;border-radius:18px;overflow:hidden;height:min(70vh,520px)}
 .ar video,.ar canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ar .msg{position:absolute;left:10px;right:10px;top:10px;background:rgba(255,248,233,.94);border-radius:12px;padding:8px 12px;font-size:14px}
+#awMsg{top:auto;bottom:10px}
+#awBox{height:min(46vh,400px)}
 .ar .idle{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px}
 /* bottom bar */
 nav.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
@@ -171,7 +174,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
   <button class="btn" id="prev">← Back</button>
   <button class="btn p" id="next">Next →</button>
  </div>
- <div class="row" style="margin-top:0"><button class="btn" id="speak">Read this step aloud</button></div>
+ <div class="row" style="margin-top:0"><button class="btn" id="speak">Read this step aloud</button><button class="btn y" data-go="arrows">Show arrows with camera</button></div>
 </section>
 
 <!-- AR -->
@@ -188,6 +191,22 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
 </section>
 
 <!-- CHANGE -->
+<section class="view" id="v-arrows">
+ <h1>Arrow guide</h1>
+ <p class="mut">Hold your phone up and point the camera ahead. An arrow shows which way to go for this step.</p>
+ <div class="ar" id="awBox">
+  <video id="awVid" playsinline muted></video><canvas id="awCv"></canvas>
+  <div class="idle" id="awIdle"><div><p>Camera is off.</p><button class="btn y" id="awStart">Start camera</button></div></div>
+  <div class="msg" id="awMsg" hidden></div>
+ </div>
+ <p class="count" id="awStep" style="margin-top:12px"></p>
+ <h2 id="awTitle" style="margin:2px 0 4px"></h2>
+ <p id="awDo" style="margin:0"></p>
+ <div class="aw-key"><span><i style="background:#2FBF5B"></i>Green: keep going</span><span><i style="background:#F2C230"></i>Yellow: turn or change</span></div>
+ <div class="row"><button class="btn" id="awPrev">← Back</button><button class="btn p" id="awNext">Next →</button></div>
+ <div class="note">The arrows follow the steps of your planned route. Move to the next step when you reach the place in the photo. The arrows do not use live positioning.</div>
+</section>
+
 <section class="view" id="v-change">
  <h1>Plan changed? That's okay.</h1>
  <ol class="big">
@@ -239,25 +258,25 @@ const ZONES=[
  {id:'seat',name:'Your seat',x:19.6,y:3.6,w:1.2,d:1.2,h:1.1,col:'#F2C230',img:'seat',text:'Your seat at the desk.'},
 ];
 const STEPS={
- lift:{img:'lift',title:'Take the lift to Level 4',card:['Escalator / Lift','i-lift','g'],stage:1,
+ lift:{dir:'straight',say:'Step out of the lift and go straight',img:'lift',title:'Take the lift to Level 4',card:['Escalator / Lift','i-lift','g'],stage:1,
   do:'Wait for the doors to open fully before you move. Get out at Level 4.',
   notice:['An enclosed space with metal walls and rails.','A floor-number display beside the lift doors.','The doors close on their own.']},
- atrium:{img:'atrium',title:'Follow the corridor',card:['Custom: Corridor','i-plus','y'],stage:1,
+ atrium:{dir:'straight',say:'Keep going straight along the corridor',img:'atrium',title:'Follow the corridor',card:['Custom: Corridor','i-plus','y'],stage:1,
   do:'Leave the lift lobby and follow the wide corridor, past the wall graphics and plants.',
   notice:['A glossy, patterned floor that reflects light.','Large, colourful posters and graphics on the walls.','Other people may be walking through.']},
- lounge:{img:'lounge',title:'Optional: take a quiet break',card:['Quiet Space','i-quiet','y'],stage:1,
+ lounge:{dir:'right',say:'Turn right into the lounge',img:'lounge',title:'Optional: take a quiet break',card:['Quiet Space','i-quiet','y'],stage:1,
   do:'If you need a pause before class, sit in the lounge for as long as you need.',
   notice:['Sofas and armchairs.','A glass door separates it from the corridor.','A wooden floor and softer furnishings.']},
- lockers:{img:'lockers',title:'Store your bag (if you want)',card:['Ticketing (stand-in)','i-ticket','y'],stage:2,
+ lockers:{dir:'straight',say:'Go straight past the lockers',img:'lockers',title:'Store your bag (if you want)',card:['Ticketing (stand-in)','i-ticket','y'],stage:2,
   do:'Use a locker if you want to leave your bag. Note your locker number.',
   notice:['A long row of lockers that look the same.','The lower row can be reached while seated.','Locker doors swing open into the walkway.']},
- door:{img:'door',title:'Find Door 439',card:['Security Check (stand-in)','i-gate','g'],stage:3,
+ door:{dir:'right',say:'Bear right to Door 439',img:'door',title:'Find Door 439',card:['Security Check (stand-in)','i-gate','g'],stage:3,
   do:'Look for the purple sign that says 439. Pull the long handle to open the door.',
   notice:['A plant stands beside the door.','A narrow glass strip lets you see inside.','The door may need a firm pull and can swing back.']},
- room:{img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
+ room:{dir:'right',say:'Turn right inside the room',img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
   do:'Inside, the desks are in long rows facing the projector screen and whiteboards.',
   notice:['Bright ceiling lights and a shiny floor.','Ceiling fans may be running.','Pinboards full of notes on the walls.']},
- seat:{img:'seat',title:'Reach your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
+ seat:{dir:'left',say:'Turn left to your seat',img:'seat',title:'Reach your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
   do:'Choose your seat. The gaps between the desks are narrow, so move chairs gently if you need to.',
   notice:['Chairs and bags may be in the aisle.','You have arrived. Well done.']},
 };
@@ -276,7 +295,7 @@ let calm=store.get('calm',matchMedia('(prefers-reduced-motion: reduce)').matches
 let voice=store.get('voice',false), big=store.get('big',false);
 
 /* ---------- VIEWS ---------- */
-const views=['home','preview','walk','ar','change','help'];
+const views=['home','preview','walk','ar','arrows','change','help'];
 function show(v){
  if(!views.includes(v))v='home';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
@@ -285,6 +304,8 @@ function show(v){
  if(v==='preview')requestAnimationFrame(sizeCv);
  if(v==='walk')renderStep();
  if(v!=='ar')stopCam();
+ if(v!=='arrows')awStop();
+ if(v==='arrows')awRender();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -357,6 +378,7 @@ function drawRoute(c,o){
  const pts=pathPts(o);c.lineJoin='round';c.lineCap='round';
  c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle='#103B2C';c.lineWidth=Math.max(6,o.k*.55);c.stroke();
  c.strokeStyle='#F2C230';c.lineWidth=Math.max(3,o.k*.3);c.setLineDash([o.k*.6,o.k*.4]);c.stroke();c.setLineDash([]);
+ if(!calm)chevrons(c,pts,Math.max(7,o.k*.42));
  // start + end markers
  const s=pts[0],e=pts[pts.length-1];
  c.fillStyle='#103B2C';c.beginPath();c.arc(s[0],s[1],Math.max(5,o.k*.35),0,7);c.fill();
@@ -366,6 +388,18 @@ function drawRoute(c,o){
   let want=o.dot*tot,i=0;while(i<L.length-1&&want>L[i]){want-=L[i];i++}const r=L[i]?want/L[i]:0;
   const x=pts[i][0]+(pts[i+1][0]-pts[i][0])*r,y=pts[i][1]+(pts[i+1][1]-pts[i][1])*r;
   c.fillStyle='#fff';c.strokeStyle='#103B2C';c.lineWidth=3;c.beginPath();c.arc(x,y,Math.max(5,o.k*.38),0,7);c.fill();c.stroke()}
+}
+
+/* moving chevrons along the route: green on straight parts, yellow near turns */
+function chevrons(c,pts,sz){
+ const segs=[];let tot=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);segs.push(d);tot+=d}
+ if(tot<1)return;const gap=sz*2.6,ph=(performance.now()/40)%gap;
+ const corners=pts.slice(1,-1);
+ for(let w=ph;w<tot;w+=gap){let i=0,r=w;while(i<segs.length-1&&r>segs[i]){r-=segs[i];i++}
+  if(!segs[i])continue;const a=pts[i],b=pts[i+1],f=r/segs[i],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  const turn=corners.some(q=>Math.hypot(q[0]-x,q[1]-y)<sz*2.2);
+  c.save();c.translate(x,y);c.rotate(ang);c.beginPath();c.moveTo(-sz*.45,-sz*.6);c.lineTo(sz*.35,0);c.lineTo(-sz*.45,sz*.6);
+  c.lineJoin='round';c.lineCap='round';c.strokeStyle='#103B2C';c.lineWidth=sz*.55;c.stroke();c.strokeStyle=turn?'#F2C230':'#2FBF5B';c.lineWidth=sz*.3;c.stroke();c.restore()}
 }
 function pill(c,t,x,y,k){const fs=Math.max(11,Math.min(15,k*.75));c.font='600 '+fs+'px Inter,Arial,sans-serif';const w=c.measureText(t).width+12,h=fs+8;
  c.fillStyle='rgba(255,255,255,.95)';c.strokeStyle='#174C3A';c.lineWidth=1.5;c.beginPath();c.roundRect?c.roundRect(x-w/2,y-h,w,h,6):c.rect(x-w/2,y-h,w,h);c.fill();c.stroke();
@@ -410,7 +444,7 @@ async function loopAR(){
    const size=(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1])+Math.hypot(P[2][0]-P[3][0],P[2][1]-P[3][1]))/2;
    const ang=Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]);
    const t={x:cx,y:cy,s:size,a:ang,seen:now};anchor=anchor?{x:anchor.x+(t.x-anchor.x)*.5,y:anchor.y+(t.y-anchor.y)*.5,s:anchor.s+(t.s-anchor.s)*.5,a:t.a,seen:now}:t;
-   arMsg('Card found. Turn the card to turn the station.')}
+   arMsg('Card found. Follow the arrows along the route. Turn the card to turn the station.')}
   else if(anchor&&now-anchor.seen>1500){anchor=null;arMsg('Looking for your WAYPOINT card…')}}catch(e){}}
  actx.setTransform(d,0,0,d,0,0);actx.clearRect(0,0,r.width,r.height);
  let o;
@@ -421,6 +455,58 @@ async function loopAR(){
  raf=requestAnimationFrame(loopAR);
 }
 $('#arStart').addEventListener('click',startCam);$('#arStop').addEventListener('click',stopCam);
+
+
+/* ---------- ARROW GUIDE: camera + direction arrow for the current step ---------- */
+const awVid=$('#awVid'),awc=$('#awCv'),awx=awc.getContext('2d');let awStream=null,awRaf=0,tilt=null;
+function awMsg(t){const m=$('#awMsg');m.hidden=!t;m.textContent=t||''}
+function awRender(){const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
+ $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(s.dir==='straight'?'Go straight':s.dir==='left'?'Turn left':'Turn right');
+ $('#awTitle').textContent=s.title;$('#awDo').textContent=s.say+'. '+s.do;$('#awPrev').disabled=stepIx===0;
+ $('#awNext').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';if(voice)try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say+'. '+s.title);u.rate=.9;speechSynthesis.speak(u)}catch(e){}
+ if(!awRaf)awLoop()}
+$('#awPrev').addEventListener('click',()=>{stepIx--;awRender()});
+$('#awNext').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if(stepIx<n-1){stepIx++;awRender()}else{stepIx=0;show('home')}});
+addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta});
+async function awStart(){
+ try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){awMsg('This browser cannot open the camera here. Open the WAYPOINT link directly in Chrome or Safari.');return}
+ try{awStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){awMsg('Camera was not allowed. The arrow is still shown below.');return}
+ awVid.srcObject=awStream;await awVid.play().catch(()=>{});$('#awIdle').style.display='none';awMsg('')}
+function awStop(){if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
+$('#awStart').addEventListener('click',awStart);
+function awPath(dir,w,h){const x=w/2,y0=h*.96,ym=h*.58;
+ if(dir==='straight')return[[x,y0],[x,h*.38]];
+ const s=dir==='left'?-1:1;return[[x,y0],[x,ym],[x+s*w*.08,ym-h*.07],[x+s*w*.36,ym-h*.1]]}
+function awLoop(){
+ const r=awc.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
+ if(r.width&&awc.width!==Math.round(r.width*d)){awc.width=r.width*d;awc.height=r.height*d}
+ const w=r.width,h=r.height;awx.setTransform(d,0,0,d,0,0);awx.clearRect(0,0,w,h);
+ const s=STEPS[ROUTES[route].steps[stepIx]];if(!s||!w){awRaf=requestAnimationFrame(awLoop);return}
+ if(!awStream){awx.fillStyle='#1d2a26';awx.fillRect(0,0,w,h)}
+ const up=tilt==null||tilt>45; // phone held up = camera pointing ahead
+ if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
+ const col=s.dir==='straight'?'#2FBF5B':'#F2C230';const P=awPath(s.dir,w,h);
+ // floor path
+ awx.globalAlpha=up?1:.25;awx.lineCap='round';awx.lineJoin='round';
+ awx.beginPath();P.forEach((p,i)=>i?awx.lineTo(p[0],p[1]):awx.moveTo(p[0],p[1]));awx.strokeStyle='rgba(16,59,44,.55)';awx.lineWidth=w*.16;awx.stroke();
+ // chevrons moving forward, smaller towards the horizon
+ const L=[];let tot=0;for(let i=1;i<P.length;i++){const q=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);L.push(q);tot+=q}
+ const gap=h*.11,ph=calm?0:(performance.now()/14)%gap;
+ for(let t=ph;t<tot-gap*.3;t+=gap){let i=0,rr=t;while(i<L.length-1&&rr>L[i]){rr-=L[i];i++}const a=P[i],b=P[i+1],f=rr/L[i],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;
+  const sz=w*.085*(0.45+0.55*(y/h)),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  awx.save();awx.translate(x,y);awx.rotate(ang);awx.beginPath();awx.moveTo(-sz*.5,-sz*.75);awx.lineTo(sz*.45,0);awx.lineTo(-sz*.5,sz*.75);
+  awx.strokeStyle='#103B2C';awx.lineWidth=sz*.62;awx.stroke();awx.strokeStyle=col;awx.lineWidth=sz*.36;awx.stroke();awx.restore()}
+ // arrow head at the end
+ const e=P[P.length-1],f2=P[P.length-2],an=Math.atan2(e[1]-f2[1],e[0]-f2[0]),hs=w*.09;
+ awx.save();awx.translate(e[0],e[1]);awx.rotate(an);awx.beginPath();awx.moveTo(hs,0);awx.lineTo(-hs*.6,-hs*.8);awx.lineTo(-hs*.6,hs*.8);awx.closePath();
+ awx.fillStyle=col;awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke();awx.restore();
+ // label
+ const lab=s.dir==='straight'?'Go straight':s.dir==='left'?'Turn left':'Turn right';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
+ const tw=awx.measureText(lab).width+28,th=Math.max(34,w*.08);awx.fillStyle=col;awx.strokeStyle='#103B2C';awx.lineWidth=2;
+ awx.beginPath();awx.roundRect?awx.roundRect(w/2-tw/2,14,tw,th,th/2):awx.rect(w/2-tw/2,14,tw,th);awx.fill();awx.stroke();
+ awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(lab,w/2,14+th/2+1);awx.globalAlpha=1;
+ awRaf=requestAnimationFrame(awLoop)}
 
 /* ---------- NEED HELP ---------- */
 const hm=store.get('hmsg','Please speak clearly and give me simple directions.'),hd=store.get('hdest','Room 439');
