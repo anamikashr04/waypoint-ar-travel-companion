@@ -45,6 +45,13 @@ p{margin:0 0 10px}
 .seg button[aria-pressed=true]{background:var(--g);color:#fff}
 .aw-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.86em;margin:8px 0}.aw-key span{display:inline-flex;align-items:center;gap:6px}.aw-key i{width:18px;height:18px;border-radius:4px;display:inline-block;border:2px solid var(--gd)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tools .btn{min-height:40px;padding:6px 11px;font-size:.82em;border-radius:12px;flex:0 0 auto}
+.board{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;margin:8px 0}
+.board .slot{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--g)}
+.board img{width:46px;border-radius:6px;cursor:pointer}.board .txt{flex:1;font-size:.85em}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.cgrid button{border:0;background:none;padding:0;cursor:pointer;text-align:center;font-size:.8em;color:var(--ink)}
+.cgrid img{width:100%;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.cmodal{position:fixed;inset:0;background:rgba(16,59,44,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;z-index:50}
+.cmodal.on{display:flex}.cmodal img{width:min(70vw,320px);border-radius:16px}.cmodal p{color:#fff;font-size:1.25em;text-align:center;margin:0;max-width:520px}
 .note{background:var(--b);border-radius:14px;padding:12px 14px;font-size:.86em;color:#20323f;margin:12px 0}
 .fig{position:relative;height:min(62vh,440px);background:#fff;border-radius:18px;border:2px solid var(--line);overflow:hidden;touch-action:none}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -129,6 +136,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
   <button class="tile" data-go="walk"><svg width="30" height="30" style="color:#174C3A"><use href="#i-steps"/></svg><b>Walk the route</b><small>One step at a time, with photos</small></button>
   <button class="tile" data-go="ar"><svg width="30" height="30" style="color:#174C3A"><use href="#i-cam"/></svg><b>AR on my card</b><small>Point the camera at the WAYPOINT QR card</small></button>
   <button class="tile y" data-go="change"><svg width="30" height="30"><use href="#i-change"/></svg><b>Plan changed?</b><small>What to do next</small></button>
+  <button class="tile" data-go="cards"><svg width="30" height="30" style="color:#174C3A"><use href="#i-hand"/></svg><b>My cards</b><small>Tap a card: the phone says it aloud</small></button>
  </div>
  <h2 style="margin-top:22px">Choose your route</h2>
  <div class="seg" role="group" aria-label="Route">
@@ -145,6 +153,16 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
  <button class="tile y" data-go="findseat" style="width:100%;min-height:96px;margin-top:16px"><svg width="30" height="30"><use href="#i-pin"/></svg><b>Already in the classroom? Find my seat</b><small>Point the camera around the room: a yellow arrow shows your seat</small></button>
  <footer>WAYPOINT · A multi-sensory journey companion for neurodivergent travellers. Photos: Level 4, NIFT Mumbai. Individual design intervention, Inclusive Design Module.<br>Anamika Shrivastava (MD/25/43)</footer>
 </section>
+
+<!-- MY CARDS -->
+<section class="view" id="v-cards">
+ <h1>My cards</h1>
+ <p class="mut">The same cards as on your board. Tap one: it shows big, and the phone says it aloud for you.</p>
+ <div class="cgrid" id="cgrid"></div>
+ <div class="field" style="margin-top:14px"><label for="inCustom"><b>My Custom card says</b></label><input id="inCustom" maxlength="80"></div>
+</section>
+<div class="cmodal" id="cmodal" role="dialog" aria-modal="true"><img id="cmImg" alt=""><p id="cmTxt"></p>
+ <div class="tools" style="justify-content:center"><button class="btn y" id="cmSpeak">🔊 Say it again</button><button class="btn" id="cmAct" hidden></button><button class="btn" id="cmClose">Close</button></div></div>
 
 <!-- FIND MY SEAT -->
 <section class="view" id="v-findseat">
@@ -180,6 +198,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
  <article class="step">
   <img id="sImg" alt="">
   <div class="in">
+   <div class="board" id="sBoard"></div>
    <span class="card" id="sCard"></span>
    <h2 id="sTitle"></h2>
    <p class="lab">What to do</p><p id="sDo"></p>
@@ -209,7 +228,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
 <!-- CHANGE -->
 <section class="view" id="v-arrows">
  <h1>Arrow guide</h1>
- <div class="tools"><button class="btn" id="gStart">Automatic guide: OFF (tap to turn on)</button><button class="btn" id="gTeach">Teach the route</button></div>
+ <div class="tools"><button class="btn" id="gStart">Automatic guide: OFF (tap to turn on)</button><button class="btn" id="gTeach">Teach the route</button><button class="btn y" id="jChange">⚠ Journey change</button><button class="btn" data-go="cards">My cards</button></div>
  <div class="tools"><button class="btn" id="sOn">🔊 Sound: ON</button><button class="btn" id="vDn" aria-label="Quieter">Vol −</button><button class="btn" id="vUp" aria-label="Louder">Vol +</button><button class="btn" id="zDn" aria-label="Smaller arrows">Arrow −</button><button class="btn" id="zUp" aria-label="Bigger arrows">Arrow +</button></div>
  <p class="mut" id="gStat" style="margin:0 0 6px"></p>
  <div class="ar" id="awBox">
@@ -217,6 +236,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
   <div class="idle" id="awIdle"><div><p>Camera is off.</p><button class="btn y" id="awStart">Start the guide</button></div></div>
   <div class="msg" id="awMsg" hidden></div>
  </div>
+ <div class="board" id="awBoard"></div>
  <p class="count" id="awStep" style="margin-top:12px"></p>
  <h2 id="awTitle" style="margin:2px 0 4px"></h2>
  <p id="awDo" style="margin:0"></p>
@@ -236,6 +256,16 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
   <li><b>Look at the route again.</b> Open the station view and choose the route with a quiet break.</li>
   <li><b>Ask for help.</b> Show your Need Help screen to a staff member or faculty. <span class="mut">(Card: Need Help)</span></li>
  </ol>
+ <div class="note" id="chWhere"></div>
+ <h2>What do you want to do?</h2>
+ <div class="tools">
+  <button class="btn" id="chWait">⏸ Wait here (pause the guide)</button>
+  <button class="btn" id="chSkip">↷ Skip this step</button>
+  <button class="btn" id="chBack">↶ Go back one step</button>
+  <button class="btn" id="chQuiet">Find a quiet space</button>
+  <button class="btn" id="chRoute">Choose another route</button>
+  <button class="btn p" id="chResume">▶ Carry on from here</button>
+ </div>
  <div class="row">
   <button class="btn" data-go="preview">See the station</button>
   <button class="btn y" data-go="help">Show Need Help</button>
@@ -344,7 +374,7 @@ let calm=store.get('calm',matchMedia('(prefers-reduced-motion: reduce)').matches
 let voice=store.get('voice',false), big=store.get('big',false);
 
 /* ---------- VIEWS ---------- */
-const views=['home','preview','walk','ar','arrows','findseat','change','help'];
+const views=['home','preview','walk','ar','arrows','findseat','cards','change','help'];
 function show(v){
  if(!views.includes(v))v='home';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
@@ -374,7 +404,7 @@ $('#optVoice').addEventListener('change',e=>{voice=e.target.checked;store.set('v
 /* ---------- WALKTHROUGH ---------- */
 const sl=$('#slider');sl.innerHTML=STAGES.map(()=>'<i></i>').join('');
 $('#stagenames').innerHTML=STAGES.map(s=>'<span>'+s+'</span>').join('');
-function renderStep(){
+function renderStep(){setTimeout(()=>{try{refreshBoard()}catch(e){}},0);
  const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));
  const s=STEPS[ids[stepIx]];
  $('#sCount').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+ROUTES[route].label;
@@ -522,12 +552,12 @@ const dirOv=store.get('dirs',{});function dirOf(id){return dirOv[id]||STEPS[id].
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const id=ROUTES[route].steps[stepIx];dirOv[id]=b.dataset.dir;store.set('dirs',dirOv);awRender()}));
 const MARK={door:['room',6],turn:['room',7],seat:['room',8]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
 function gotMarker(txt){const m=/m=(door|turn|seat)/.exec(txt||'');if(!m)return;const [r,i]=MARK[m[1]];seenMark=m[1];seenAt=performance.now();
- if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;segSteps=0;hBuf=[];awRender();if(guided)say(STEPS[ROUTES.room.steps[i]].say)}}
+ if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;segSteps=0;hBuf=[];awRender();if(guided)say(stepSay(ROUTES.room.steps[i]))}}
 async function scanMarker(){if(!awStream||awVid.readyState<2)return;const now=performance.now();if(now-lastScan<300)return;lastScan=now;
  try{if('BarcodeDetector' in window){qrDet=qrDet||new BarcodeDetector({formats:['qr_code']});const c=await qrDet.detect(awVid);if(c.length)gotMarker(c[0].rawValue);return}
   if(window.jsQR){scanCv=scanCv||document.createElement('canvas');const w=480,h=Math.round(awVid.videoHeight*480/awVid.videoWidth);scanCv.width=w;scanCv.height=h;const x=scanCv.getContext('2d',{willReadFrequently:true});x.drawImage(awVid,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r)gotMarker(r.data)}}catch(e){}}
 function loadQR(){if('BarcodeDetector' in window||window.jsQR||document.getElementById('jsqr'))return;const sc=document.createElement('script');sc.id='jsqr';sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(sc)}
-function awRender(){const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
+function awRender(){setTimeout(()=>{try{refreshBoard()}catch(e){}},0);const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
  $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(typeof guided!=='undefined'&&guided?'Automatic':(dirOf(ids[stepIx])==='straight'?'Go straight':dirOf(ids[stepIx])==='left'?'Turn left':'Turn right'));
  $('#awTitle').textContent=s.title;$('#awDo').textContent=s.say+'. '+s.do;$('#awPrev').disabled=stepIx===0;
  $('#awNext').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';if(voice)try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say+'. '+s.title);u.rate=.9;speechSynthesis.speak(u)}catch(e){}
@@ -564,7 +594,7 @@ addEventListener('devicemotion',e=>{let m=null;const a=e.acceleration,g=e.accele
 function onStep(){if(!(guided||teach))return;segSteps++;if(heading!=null&&base!=null)hBuf.push(norm(heading-base));
  if(guided&&route==='room'){const id=ROUTES.room.steps[stepIx],sg=SEG[id];const left=sg.n-segSteps;const nx=ROUTES.room.steps[stepIx+1];
   if(nx&&left===3){const t=norm(SEG[nx].a-sg.a);if(Math.abs(t)>30)say('In three steps, turn '+(t>0?'right':'left'))}
-  if(left<=0&&nx){stepIx++;segSteps=0;hBuf=[];awRender();say(STEPS[ROUTES.room.steps[stepIx]].say)}}
+  if(left<=0&&nx){stepIx++;segSteps=0;hBuf=[];awRender();say(stepSay(ROUTES.room.steps[stepIx]))}}
  gStatus()}
 function gStatus(){const el=$('#gStat');if(!el)return;if(!(guided||teach)){el.innerHTML=permMsg?'<b>'+permMsg+'</b>':'';return}
  const ids=ROUTES.room.steps,id=ids[stepIx],now=performance.now(),hOK=heading!=null&&now-headAt<3000,mOK=now-motionAt<3000;
@@ -579,7 +609,7 @@ let turnOkSince=0;
 setInterval(()=>{if(!guided||route!=='room'||heading==null||base==null)return;const ids=ROUTES.room.steps,id=ids[stepIx],nx=ids[stepIx+1];if(!nx)return;
  const turn=Math.abs(norm(SEG[nx].a-SEG[id].a));if(turn<45){turnOkSince=0;return}
  const near=Math.abs(norm(base+SEG[nx].a-heading))<30,enough=segSteps>=SEG[id].n*.5||performance.now()-motionAt>3000;
- if(near&&enough){if(!turnOkSince)turnOkSince=performance.now();else if(performance.now()-turnOkSince>800){stepIx++;segSteps=0;hBuf=[];turnOkSince=0;awRender();say(STEPS[nx].say)}}else turnOkSince=0},250);
+ if(near&&enough){if(!turnOkSince)turnOkSince=performance.now();else if(performance.now()-turnOkSince>800){stepIx++;segSteps=0;hBuf=[];turnOkSince=0;awRender();say(stepSay(nx))}}else turnOkSince=0},250);
 // while teaching, sample the direction you face
 setInterval(()=>{if(teach&&heading!=null&&base!=null)hBuf.push(norm(heading-base))},400);
 $('#gStart').addEventListener('click',async()=>{if(guided){guided=false;gBtn(false);gStatus();return}
@@ -689,6 +719,51 @@ function fsLoop(){const r=fsc.getBoundingClientRect(),d=Math.min(2,devicePixelRa
   st=fsBear==null?'Seat direction not set yet: point at your seat and tap Set seat direction. (Arrow shown in the middle.)':'Waiting for the compass: tap Start and allow motion access.'}
  $('#fsStat').textContent=st;fsRaf=requestAnimationFrame(fsLoop)}
 fsSndUI();
+
+
+/* ---------- CARDS: same as the board, with speech ---------- */
+const CARDS=[['start','Start / Home','This is where my journey starts.'],['security','Security Check','I am going through the security check.'],
+ ['ticket','Ticketing','I need to buy or tap my ticket. Where is the ticket counter?'],['escalator','Escalator / Lift','I need the escalator or the lift.'],
+ ['platform','Platform','I am looking for my platform.'],['interchange','Interchange','I need to change to another line.'],
+ ['ontrain','On Train','I am on the train. Please tell me when we reach my stop.'],['arrive','Arrive / Destination','DEST'],
+ ['change','Journey Change','My journey has changed. I need a moment to plan again.'],['help','Need Help','Hello, I need help. Please speak clearly and give me simple directions.'],
+ ['break','Take a Break','I need to take a short break.'],['restroom','Restroom','Where is the toilet, please?'],['water','Water','Where can I get drinking water, please?'],
+ ['quiet','Quiet Space','I need a quiet place, please.'],['staff','Staff / Assistance','I am looking for a staff member or the help desk.'],
+ ['sensory','Sensory Break','It is too noisy or too bright for me. I need a sensory break.'],['wait','Wait Here','I am waiting here.'],['custom','Custom','CUSTOM']];
+const CARD=Object.fromEntries(CARDS.map(c=>[c[0],c]));
+function stepSay(id){const c=STEP_CARD[id],prev=ROUTES[route].steps[stepIx-1];return STEPS[id].say+(c&&(!prev||STEP_CARD[prev]!==c)?'. Move '+CARD[c][1]+' to NOW.':'')}
+const STEP_CARD={cpass:'start',clobby:'start',clobby2:'escalator',cbend:'interchange',ccurve:'interchange',ccorr:'platform',cdoor:'platform',caisle:'ontrain',cseat:'arrive',
+ lift:'escalator',atrium:'custom',lounge:'quiet',lockers:'ticket',door:'security',room:'platform',seat:'arrive'};
+function cardPhrase(id){const c=CARD[id];if(c[2]==='DEST')return 'I want to go to '+(store.get('hdest','Room 439'))+'.';if(c[2]==='CUSTOM')return store.get('custom','')||'This is my own card.';return c[2]}
+function sayNow(t){if(!soundOn)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.92;u.volume=vol;speechSynthesis.speak(u)}catch(e){}lastSaid=t;lastSaidAt=performance.now()}
+$('#cgrid').innerHTML=CARDS.map(c=>'<button data-card="'+c[0]+'"><img src="img/cards/'+c[0]+'.jpg" alt="'+c[1]+' card"><div>'+c[1]+'</div></button>').join('');
+$('#inCustom').value=store.get('custom','');$('#inCustom').addEventListener('input',e=>store.set('custom',e.target.value));
+let cmId=null;
+function openCard(id){cmId=id;$('#cmImg').src='img/cards/'+id+'.jpg';$('#cmImg').alt=CARD[id][1]+' card';$('#cmTxt').textContent=cardPhrase(id);
+ const a=$('#cmAct');a.hidden=!(id==='change'||id==='help'||id==='quiet'||id==='arrive');
+ a.textContent=id==='change'?'Plan again':id==='help'?'Open Need Help screen':id==='quiet'?'What to do now':'Find my seat';
+ $('#cmodal').classList.add('on');sayNow(cardPhrase(id))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openCard(b.dataset.card)});
+$('#cmSpeak').addEventListener('click',()=>sayNow(cardPhrase(cmId)));
+$('#cmClose').addEventListener('click',()=>$('#cmodal').classList.remove('on'));
+$('#cmAct').addEventListener('click',()=>{$('#cmodal').classList.remove('on');if(cmId==='change')journeyChange();else if(cmId==='help')show('help');else if(cmId==='quiet')show('change');else show('findseat')});
+function boardHTML(){const ids=ROUTES[route].steps,n=STEP_CARD[ids[stepIx]],x=ids[stepIx+1]?STEP_CARD[ids[stepIx+1]]:null;
+ const slot=(lab,id)=>'<div class="slot">'+lab+(id?'<img src="img/cards/'+id+'.jpg" alt="'+CARD[id][1]+'" data-card="'+id+'">':'<div style="width:46px;height:64px;border:2px dashed var(--line);border-radius:6px"></div>')+'</div>';
+ return slot('NOW',n)+slot('NEXT',x)+'<div class="txt"><b>On your board:</b> NOW '+(n?CARD[n][1]:'–')+', NEXT '+(x?CARD[x][1]:'nothing')+'. Slider: '+STAGES[STEPS[ids[stepIx]].stage]+'. Tap a card to hear it.</div>'}
+function refreshBoard(){try{$('#awBoard').innerHTML=boardHTML();$('#sBoard').innerHTML=boardHTML()}catch(e){}}
+/* journey change in the middle of the route */
+let wasGuided=false;
+function journeyChange(){wasGuided=guided;guided=false;try{gBtn(false)}catch(e){}const ids=ROUTES[route].steps;
+ $('#chWhere').innerHTML='<b>You were at:</b> step '+(stepIx+1)+' of '+ids.length+', '+STEPS[ids[stepIx]].title+'. Your board stays as it is.';
+ sayNow('Journey change. That is okay. Stop where it is safe, and choose what to do.');show('change')}
+$('#jChange').addEventListener('click',journeyChange);
+const backTo=()=>{show(awStream||wasGuided?'arrows':'walk')};
+$('#chWait').addEventListener('click',()=>{guided=false;try{gBtn(false)}catch(e){};sayNow('Guide paused. Take your time. Press carry on when you are ready.')});
+$('#chSkip').addEventListener('click',()=>{const n=ROUTES[route].steps.length;stepIx=Math.min(n-1,stepIx+1);segSteps=0;hBuf=[];refreshBoard();sayNow('Skipped. Next: '+STEPS[ROUTES[route].steps[stepIx]].title+'. Move your cards: '+CARD[STEP_CARD[ROUTES[route].steps[stepIx]]][1]+' goes in NOW.');backTo()});
+$('#chBack').addEventListener('click',()=>{stepIx=Math.max(0,stepIx-1);segSteps=0;hBuf=[];refreshBoard();sayNow('Going back to: '+STEPS[ROUTES[route].steps[stepIx]].title);backTo()});
+$('#chQuiet').addEventListener('click',()=>openCard('quiet'));
+$('#chRoute').addEventListener('click',()=>{show('home');setTimeout(()=>{const g=document.querySelector('.seg');if(g)g.scrollIntoView({block:'center'})},50)});
+$('#chResume').addEventListener('click',()=>{segSteps=0;hBuf=[];if(wasGuided){guided=true;try{gBtn(true)}catch(e){}}sayNow('Carrying on. '+STEPS[ROUTES[route].steps[stepIx]].say);backTo()});
 
 /* ---------- NEED HELP ---------- */
 const hm=store.get('hmsg','Please speak clearly and give me simple directions.'),hd=store.get('hdest','Room 439');
