@@ -632,6 +632,36 @@ function awPathAng(ang,w,h){const x=w/2,y0=h*.96,ym=h*.6,r=Math.max(-100,Math.mi
 function awPath(dir,w,h){const x=w/2,y0=h*.96,ym=h*.58;
  if(dir==='straight')return[[x,y0],[x,h*.38]];
  const s=dir==='left'?-1:1;return[[x,y0],[x,ym],[x+s*w*.08,ym-h*.07],[x+s*w*.36,ym-h*.1]]}
+
+/* world-anchored path: drawn on the floor in perspective, it stays put when you turn the phone */
+function drawWorld(w,h,ang,sid,col,up){
+ const FH=55,FV=68,R=Math.PI/180,fx=(w/2)/Math.tan(FH/2*R),fy=(h/2)/Math.tan(FV/2*R),camH=1.35;
+ const bt=tilt==null?88:Math.max(35,Math.min(115,tilt)),hy=h/2-(90-bt)*(h/FV);
+ const P=(lat,fw)=>fw<.35?null:[w/2+fx*lat/fw,hy+fy*camH/fw];
+ const ids=ROUTES.room.steps,nx=ids[stepIx+1],turn=nx?norm(SEG[nx].a-SEG[sid].a):0,hasTurn=nx&&Math.abs(turn)>45;
+ const remM=Math.max(1.2,(SEG[sid].n-segSteps)*.7),L1=hasTurn?remM:22,a1=ang*R,a2=hasTurn?norm(ang+turn)*R:a1,half=.42;
+ const pt=(leg,d,off)=>{if(leg===1)return[d*Math.sin(a1)+off*Math.cos(a1),d*Math.cos(a1)-off*Math.sin(a1)];
+  const sx=L1*Math.sin(a1),sy=L1*Math.cos(a1);return[sx+d*Math.sin(a2)+off*Math.cos(a2),sy+d*Math.cos(a2)-off*Math.sin(a2)]};
+ awx.globalAlpha=up?1:.3;awx.lineJoin='round';awx.lineCap='round';
+ const ribbon=(leg,d0,d1,fill)=>{const Lp=[],Rp=[];for(let k=0;k<=24;k++){const d=d0+(d1-d0)*k/24,a=pt(leg,d,-half),b=pt(leg,d,half),pa=P(a[0],a[1]),pb=P(b[0],b[1]);if(pa&&pb){Lp.push(pa);Rp.push(pb)}}
+  if(Lp.length<2)return;awx.beginPath();Lp.forEach((q,i)=>i?awx.lineTo(q[0],q[1]):awx.moveTo(q[0],q[1]));Rp.reverse().forEach(q=>awx.lineTo(q[0],q[1]));awx.closePath();
+  awx.fillStyle=fill;awx.fill();awx.strokeStyle='rgba(255,255,255,.75)';awx.lineWidth=2;awx.stroke()};
+ ribbon(1,.5,L1,'rgba(16,59,44,.45)');if(hasTurn)ribbon(2,0,9,'rgba(16,59,44,.45)');
+ const chev=(leg,d,c)=>{const q=pt(leg,d,0),q2=pt(leg,d+.3,0),A=P(q[0],q[1]),B=P(q2[0],q2[1]);if(!A||!B)return;
+  const fw=q[1],sz=Math.min(w*.16,fx*.55/fw)*asz,an=Math.atan2(B[1]-A[1],B[0]-A[0]);
+  awx.save();awx.translate(A[0],A[1]);awx.rotate(an);awx.scale(1,.55);awx.beginPath();awx.moveTo(-sz*.5,-sz*.75);awx.lineTo(sz*.45,0);awx.lineTo(-sz*.5,sz*.75);
+  awx.strokeStyle='#103B2C';awx.lineWidth=sz*.6;awx.stroke();awx.strokeStyle=c;awx.lineWidth=sz*.34;awx.stroke();awx.restore()};
+ const ph=calm?0:(performance.now()/700)%1.2;
+ for(let d=.9+ph;d<L1-.2;d+=1.2)chev(1,d,col);
+ if(hasTurn){for(let d=.6+ph;d<9;d+=1.2)chev(2,d,'#F2C230');
+  const q=pt(1,L1,0),T=P(q[0],q[1]);if(T){const n=Math.max(1,SEG[sid].n-segSteps),t=(turn>0?'Turn right':'Turn left')+' in '+n+' step'+(n>1?'s':'');
+   awx.font='700 '+Math.round(Math.max(13,w*.04*asz))+'px Inter,Arial,sans-serif';const tw=awx.measureText(t).width+20,ty=Math.max(64,T[1]-46);
+   awx.fillStyle='#F2C230';awx.strokeStyle='#103B2C';awx.lineWidth=2;awx.beginPath();awx.roundRect?awx.roundRect(T[0]-tw/2,ty,tw,30,15):awx.rect(T[0]-tw/2,ty,tw,30);awx.fill();awx.stroke();
+   awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(t,T[0],ty+15)}}
+ // if the way to go is outside the camera view, a big side arrow points to it
+ if(Math.abs(ang)>FH/2){const s=ang>0?1:-1,cx=s>0?w-30:30,cy=h*.55,L=40*asz;awx.beginPath();awx.moveTo(cx+s*L*.6,cy);awx.lineTo(cx-s*L*.4,cy-L*.6);awx.lineTo(cx-s*L*.4,cy+L*.6);awx.closePath();
+  awx.fillStyle='#F2C230';awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke()}
+ awx.globalAlpha=1}
 function awLoop(){
  const r=awc.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
  if(r.width&&awc.width!==Math.round(r.width*d)){awc.width=r.width*d;awc.height=r.height*d}
@@ -644,6 +674,7 @@ function awLoop(){
  let ang=null;if(guided&&route==='room'&&heading!=null&&base!=null){ang=norm(base+SEG[sid].a-heading)}
  const col=ang==null?(dir==='straight'?'#2FBF5B':'#F2C230'):(Math.abs(ang)<20?'#2FBF5B':'#F2C230');const P=ang==null?awPath(dir,w,h):awPathAng(ang,w,h);
  if(!last){
+ if(ang!=null){drawWorld(w,h,ang,sid,col,up)}else{
  // floor path
  awx.globalAlpha=up?1:.25;awx.lineCap='round';awx.lineJoin='round';
  awx.beginPath();P.forEach((p,i)=>i?awx.lineTo(p[0],p[1]):awx.moveTo(p[0],p[1]));awx.strokeStyle='rgba(16,59,44,.55)';awx.lineWidth=w*.16*asz;awx.stroke();
@@ -658,6 +689,7 @@ function awLoop(){
  const e=P[P.length-1],f2=P[P.length-2],an=Math.atan2(e[1]-f2[1],e[0]-f2[0]),hs=w*.09*asz;
  awx.save();awx.translate(e[0],e[1]);awx.rotate(an);awx.beginPath();awx.moveTo(hs,0);awx.lineTo(-hs*.6,-hs*.8);awx.lineTo(-hs*.6,hs*.8);awx.closePath();
  awx.fillStyle=col;awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke();awx.restore();
+ }
  // label
  let lab=dir==='straight'?'Go straight':dir==='left'?'Turn left':'Turn right';
  if(ang!=null){const a=Math.abs(ang),sd=ang>0?'right':'left';lab=a<20?'Go straight':a<60?'Turn a little '+sd:a<135?'Turn '+sd:'Turn around';if(!last&&up){if(lab!==pendLab){pendLab=lab;pendAt=performance.now()}else if(performance.now()-pendAt>900)say(lab)}}awx.font='700 '+Math.round(Math.max(16,w*.05*asz))+'px Inter,Arial,sans-serif';
