@@ -557,15 +557,27 @@ async function scanMarker(){if(!awStream||awVid.readyState<2)return;const now=pe
  try{if('BarcodeDetector' in window){qrDet=qrDet||new BarcodeDetector({formats:['qr_code']});const c=await qrDet.detect(awVid);if(c.length)gotMarker(c[0].rawValue);return}
   if(window.jsQR){scanCv=scanCv||document.createElement('canvas');const w=480,h=Math.round(awVid.videoHeight*480/awVid.videoWidth);scanCv.width=w;scanCv.height=h;const x=scanCv.getContext('2d',{willReadFrequently:true});x.drawImage(awVid,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r)gotMarker(r.data)}}catch(e){}}
 function loadQR(){if('BarcodeDetector' in window||window.jsQR||document.getElementById('jsqr'))return;const sc=document.createElement('script');sc.id='jsqr';sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(sc)}
-function awRender(){setTimeout(()=>{try{refreshBoard()}catch(e){}},0);const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
+let lastRenderIx=-1;
+function awRender(){if(stepIx!==lastRenderIx){if(lastRenderIx>=0)buzz([120,60,120]);lastRenderIx=stepIx}setTimeout(()=>{try{refreshBoard()}catch(e){}},0);const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
  $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(typeof guided!=='undefined'&&guided?'Automatic':(dirOf(ids[stepIx])==='straight'?'Go straight':dirOf(ids[stepIx])==='left'?'Turn left':'Turn right'));
  $('#awTitle').textContent=s.title;$('#awDo').textContent=s.say+'. '+s.do;$('#awPrev').disabled=stepIx===0;
  $('#awNext').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';if(voice)try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say+'. '+s.title);u.rate=.9;speechSynthesis.speak(u)}catch(e){}
  if(!awRaf)awLoop()}
 $('#awPrev').addEventListener('click',()=>{stepIx--;awRender()});
 $('#awNext').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if(stepIx<n-1){stepIx++;awRender()}else{stepIx=0;show('home')}});
-addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)heading=(360-e.alpha)%360;if(heading!=null){headAt=performance.now();if((guided||teach)&&base==null)base=heading}});
-addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){heading=(360-e.alpha)%360;headAt=performance.now();if((guided||teach)&&base==null)base=heading}});
+/* compass that works on iPhone (webkitCompassHeading) and Android (absolute orientation) */
+const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let gotAbs=false;
+function camHeading(al,be,ga){const d=Math.PI/180,x=be*d,y=ga*d,z=al*d,cX=Math.cos(x),cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z);
+ const Vx=-cZ*sY-sZ*sX*cY,Vy=-sZ*sY+cZ*sX*cY;let h=Math.atan(Vx/Vy);if(Vy<0)h+=Math.PI;else if(Vx<0)h+=2*Math.PI;return h/d}
+function setHeading(v){if(v==null||isNaN(v))return;heading=heading==null?v:(heading+norm(v-heading)*.3+360)%360;headAt=performance.now();if((guided||teach)&&base==null)base=heading}
+addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;
+ if(e.webkitCompassHeading!=null)setHeading(e.webkitCompassHeading);
+ else if(e.absolute&&e.alpha!=null&&!gotAbs)setHeading(camHeading(e.alpha,e.beta||0,e.gamma||0))});
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha==null)return;gotAbs=true;if(e.beta!=null)tilt=e.beta;setHeading(camHeading(e.alpha,e.beta||0,e.gamma||0))});
+// speech needs one tap to unlock on Android Chrome; vibration works on Android
+let spUnlocked=false;document.addEventListener('click',()=>{if(spUnlocked)return;spUnlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},true);
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 /* guided walk: compass + step counter (dead reckoning), no live positioning */
 let soundOn=store.get('sound',true),vol=store.get('vol',1),asz=store.get('asz',1);
 function sndUI(){$('#sOn').textContent=soundOn?'🔊 Sound: ON':'🔇 Sound: OFF';$('#vDn').disabled=!soundOn||vol<=.21;$('#vUp').disabled=!soundOn||vol>=1}
@@ -585,7 +597,7 @@ function gBtn(on){const b=$('#gStart');b.textContent=on?'Automatic guide: ON ✓
 function askSensors(){ // both requests must start inside the tap (iPhone rule)
  const ps=[];try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission())}catch(e){}
  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission())}catch(e){}
- return Promise.allSettled(ps).then(r=>{permMsg=r.some(x=>x.status==='rejected'||x.value==='denied')?'Motion access was refused. On iPhone: Settings > Apps > Safari > Advanced > Website Data, remove this site, then reload and tap Allow.':''})}
+ return Promise.allSettled(ps).then(r=>{permMsg=r.some(x=>x.status==='rejected'||x.value==='denied')?(IS_IOS?'Motion access was refused. iPhone: Settings > Apps > Safari > Advanced > Website Data, remove this site, then reload and tap Allow.':'Motion access was refused. Android Chrome: tap the icon left of the address > Permissions (Site settings) > Motion sensors > Allow, then reload.'):''})}
 let motionAt=0,headAt=0;
 addEventListener('devicemotion',e=>{let m=null;const a=e.acceleration,g=e.accelerationIncludingGravity;
  if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else if(g&&g.x!=null)m=Math.abs(Math.hypot(g.x,g.y,g.z)-9.81);if(m==null)return;
@@ -670,7 +682,7 @@ function awLoop(){
  const last=stepIx===ROUTES[route].steps.length-1&&route==='room';
  if(!awStream){awx.fillStyle='#1d2a26';awx.fillRect(0,0,w,h)}
  const up=tilt==null||tilt>45; // phone held up = camera pointing ahead
- if(guided&&(heading==null||performance.now()-headAt>3000)){awMsg('Waiting for the compass. If the phone asked, tap Allow. (Settings > Apps > Safari > Motion & Orientation Access must be on.)')}else if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
+ if(guided&&(heading==null||performance.now()-headAt>3000)){awMsg(IS_IOS?'Waiting for the compass. If the phone asked, tap Allow. (Settings > Apps > Safari > Motion & Orientation Access must be on.)':'Waiting for the compass. Allow motion sensors for this site (icon left of the address > Permissions), and use Chrome. Move the phone in a figure 8 once to calibrate.')}else if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
  let ang=null;if(guided&&route==='room'&&heading!=null&&base!=null){ang=norm(base+SEG[sid].a-heading)}
  const col=ang==null?(dir==='straight'?'#2FBF5B':'#F2C230'):(Math.abs(ang)<20?'#2FBF5B':'#F2C230');const P=ang==null?awPath(dir,w,h):awPathAng(ang,w,h);
  if(!last){
