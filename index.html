@@ -133,6 +133,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
  <div class="seg" role="group" aria-label="Route">
   <button data-route="main" aria-pressed="true">Direct route</button>
   <button data-route="quiet" aria-pressed="false">With a quiet break</button>
+  <button data-route="room" aria-pressed="false">Classroom demo</button>
  </div>
  <p class="mut" style="margin-top:8px" id="routeSummary"></p>
  <div class="set">
@@ -202,8 +203,10 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
  <p class="count" id="awStep" style="margin-top:12px"></p>
  <h2 id="awTitle" style="margin:2px 0 4px"></h2>
  <p id="awDo" style="margin:0"></p>
+ <div class="row" style="margin:8px 0"><span class="mut" style="align-self:center">Set arrow:</span><button class="btn" data-dir="left">← Left</button><button class="btn" data-dir="straight">↑ Straight</button><button class="btn" data-dir="right">Right →</button></div>
  <div class="aw-key"><span><i style="background:#2FBF5B"></i>Green: keep going</span><span><i style="background:#F2C230"></i>Yellow: turn or change</span></div>
  <div class="row"><button class="btn" id="awPrev">← Back</button><button class="btn p" id="awNext">Next →</button></div>
+ <div class="note">Tip: print the WAYPOINT markers (Door, Inside, Seat) and tape them in the room. Point the camera at a marker and the arrow for that spot appears. On iPhone you can also scan a marker with the normal Camera app.</div>
  <div class="note">The arrows follow the steps of your planned route. Move to the next step when you reach the place in the photo. The arrows do not use live positioning.</div>
 </section>
 
@@ -276,6 +279,18 @@ const STEPS={
  room:{dir:'right',say:'Turn right inside the room',img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
   do:'Inside, the desks are in long rows facing the projector screen and whiteboards.',
   notice:['Bright ceiling lights and a shiny floor.','Ceiling fans may be running.','Pinboards full of notes on the walls.']},
+ ccorr:{dir:'straight',say:'Walk straight along the corridor',img:'ccorr',title:'Along the corridor',card:['Start / Home','i-pin','g'],stage:0,
+  do:'Walk straight down the corridor. The display boards are on your right.',
+  notice:['A long, shiny floor that reflects the lights.','Display boards and posters on the right.','People may walk towards you.']},
+ cdoor:{dir:'right',say:'Turn right through the door into Room 439',img:'cdoor',title:'Classroom door',card:['Enter (Security Check)','i-gate','g'],stage:1,
+  do:'The classroom door is on your right, next to a plant. Turn right and walk in.',
+  notice:['A plant beside the door.','The door can swing back, so hold it open.']},
+ caisle:{dir:'straight',say:'Walk in, past the white table, to the desks',img:'caisle',title:'Inside the room',card:['Platform','i-train','g'],stage:3,
+  do:'Walk past the white table towards the long rows of desks.',
+  notice:['Long rows of desks with chairs.','Bright lights and a shiny floor.','Pinboards full of notes on the walls.']},
+ cseat:{dir:'left',say:'Turn left: your seat is at the desk with the brown bag',img:'cseat',title:'Your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
+  do:'Go to the desk with the brown bag on it. Pull the chair out gently and sit down: you have arrived.',
+  notice:['A brown bag on the desk marks your place.','You have arrived. Well done.']},
  seat:{dir:'left',say:'Turn left to your seat',img:'seat',title:'Reach your seat',card:['Arrive / Destination','i-pin','g'],stage:5,
   do:'Choose your seat. The gaps between the desks are narrow, so move chairs gently if you need to.',
   notice:['Chairs and bags may be in the aisle.','You have arrived. Well done.']},
@@ -283,6 +298,7 @@ const STEPS={
 const ROUTES={
  main:{label:'Direct route',steps:['lift','atrium','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[7.4,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
+ room:{label:'Classroom demo',steps:['ccorr','cdoor','caisle','cseat'],path:[[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
  quiet:{label:'With a quiet break',steps:['lift','atrium','lounge','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[5.8,1.5],[5.8,5.6],[5.8,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
 };
@@ -308,7 +324,7 @@ function show(v){
  if(v==='arrows')awRender();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
-addEventListener('hashchange',()=>show(location.hash.slice(1)));
+addEventListener('hashchange',()=>{const m=/m=(door|turn|seat)/.exec(location.hash);if(m&&typeof MARK!=='undefined'){const [r,i]=MARK[m[1]];setRoute(r);stepIx=i;show('arrows')}else show(location.hash.slice(1))});
 
 /* ---------- ROUTE + SETTINGS ---------- */
 function setRoute(r){route=r;store.set('route',r);stepIx=0;
@@ -460,8 +476,17 @@ $('#arStart').addEventListener('click',startCam);$('#arStop').addEventListener('
 /* ---------- ARROW GUIDE: camera + direction arrow for the current step ---------- */
 const awVid=$('#awVid'),awc=$('#awCv'),awx=awc.getContext('2d');let awStream=null,awRaf=0,tilt=null;
 function awMsg(t){const m=$('#awMsg');m.hidden=!t;m.textContent=t||''}
+const dirOv=store.get('dirs',{});function dirOf(id){return dirOv[id]||STEPS[id].dir}
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const id=ROUTES[route].steps[stepIx];dirOv[id]=b.dataset.dir;store.set('dirs',dirOv);awRender()}));
+const MARK={door:['room',1],turn:['room',2],seat:['room',3]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
+function gotMarker(txt){const m=/m=(door|turn|seat)/.exec(txt||'');if(!m)return;const [r,i]=MARK[m[1]];seenMark=m[1];seenAt=performance.now();
+ if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;awRender()}}
+async function scanMarker(){if(!awStream||awVid.readyState<2)return;const now=performance.now();if(now-lastScan<300)return;lastScan=now;
+ try{if('BarcodeDetector' in window){qrDet=qrDet||new BarcodeDetector({formats:['qr_code']});const c=await qrDet.detect(awVid);if(c.length)gotMarker(c[0].rawValue);return}
+  if(window.jsQR){scanCv=scanCv||document.createElement('canvas');const w=480,h=Math.round(awVid.videoHeight*480/awVid.videoWidth);scanCv.width=w;scanCv.height=h;const x=scanCv.getContext('2d',{willReadFrequently:true});x.drawImage(awVid,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r)gotMarker(r.data)}}catch(e){}}
+function loadQR(){if('BarcodeDetector' in window||window.jsQR||document.getElementById('jsqr'))return;const sc=document.createElement('script');sc.id='jsqr';sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(sc)}
 function awRender(){const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
- $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(s.dir==='straight'?'Go straight':s.dir==='left'?'Turn left':'Turn right');
+ $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(dirOf(ids[stepIx])==='straight'?'Go straight':dirOf(ids[stepIx])==='left'?'Turn left':'Turn right');
  $('#awTitle').textContent=s.title;$('#awDo').textContent=s.say+'. '+s.do;$('#awPrev').disabled=stepIx===0;
  $('#awNext').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';if(voice)try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say+'. '+s.title);u.rate=.9;speechSynthesis.speak(u)}catch(e){}
  if(!awRaf)awLoop()}
@@ -472,7 +497,7 @@ async function awStart(){
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){awMsg('This browser cannot open the camera here. Open the WAYPOINT link directly in Chrome or Safari.');return}
  try{awStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){awMsg('Camera was not allowed. The arrow is still shown below.');return}
- awVid.srcObject=awStream;await awVid.play().catch(()=>{});$('#awIdle').style.display='none';awMsg('')}
+ awVid.srcObject=awStream;await awVid.play().catch(()=>{});$('#awIdle').style.display='none';awMsg('');loadQR()}
 function awStop(){if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
 $('#awStart').addEventListener('click',awStart);
 function awPath(dir,w,h){const x=w/2,y0=h*.96,ym=h*.58;
@@ -482,11 +507,13 @@ function awLoop(){
  const r=awc.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
  if(r.width&&awc.width!==Math.round(r.width*d)){awc.width=r.width*d;awc.height=r.height*d}
  const w=r.width,h=r.height;awx.setTransform(d,0,0,d,0,0);awx.clearRect(0,0,w,h);
- const s=STEPS[ROUTES[route].steps[stepIx]];if(!s||!w){awRaf=requestAnimationFrame(awLoop);return}
+ const sid=ROUTES[route].steps[stepIx],s=STEPS[sid];if(!s||!w){awRaf=requestAnimationFrame(awLoop);return}scanMarker();const dir=dirOf(sid);
+ const last=stepIx===ROUTES[route].steps.length-1&&route==='room';
  if(!awStream){awx.fillStyle='#1d2a26';awx.fillRect(0,0,w,h)}
  const up=tilt==null||tilt>45; // phone held up = camera pointing ahead
  if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
- const col=s.dir==='straight'?'#2FBF5B':'#F2C230';const P=awPath(s.dir,w,h);
+ const col=dir==='straight'?'#2FBF5B':'#F2C230';const P=awPath(dir,w,h);
+ if(!last){
  // floor path
  awx.globalAlpha=up?1:.25;awx.lineCap='round';awx.lineJoin='round';
  awx.beginPath();P.forEach((p,i)=>i?awx.lineTo(p[0],p[1]):awx.moveTo(p[0],p[1]));awx.strokeStyle='rgba(16,59,44,.55)';awx.lineWidth=w*.16;awx.stroke();
@@ -502,10 +529,16 @@ function awLoop(){
  awx.save();awx.translate(e[0],e[1]);awx.rotate(an);awx.beginPath();awx.moveTo(hs,0);awx.lineTo(-hs*.6,-hs*.8);awx.lineTo(-hs*.6,hs*.8);awx.closePath();
  awx.fillStyle=col;awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke();awx.restore();
  // label
- const lab=s.dir==='straight'?'Go straight':s.dir==='left'?'Turn left':'Turn right';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
+ const lab=dir==='straight'?'Go straight':dir==='left'?'Turn left':'Turn right';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
  const tw=awx.measureText(lab).width+28,th=Math.max(34,w*.08);awx.fillStyle=col;awx.strokeStyle='#103B2C';awx.lineWidth=2;
  awx.beginPath();awx.roundRect?awx.roundRect(w/2-tw/2,14,tw,th,th/2):awx.rect(w/2-tw/2,14,tw,th);awx.fill();awx.stroke();
  awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(lab,w/2,14+th/2+1);awx.globalAlpha=1;
+ }
+ if(last){const R=Math.min(w,h)*.2,cx=w/2,cy=h*.5;awx.globalAlpha=.95;awx.fillStyle='#2FBF5B';awx.strokeStyle='#103B2C';awx.lineWidth=5;awx.beginPath();awx.arc(cx,cy,R,0,7);awx.fill();awx.stroke();
+  awx.strokeStyle='#fff';awx.lineWidth=R*.18;awx.lineCap='round';awx.beginPath();awx.moveTo(cx-R*.45,cy);awx.lineTo(cx-R*.1,cy+R*.35);awx.lineTo(cx+R*.5,cy-R*.35);awx.stroke();
+  awx.fillStyle='rgba(255,248,233,.95)';const t2='You have arrived. Sit here.';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';const t2w=awx.measureText(t2).width+28;
+  awx.beginPath();awx.roundRect?awx.roundRect(cx-t2w/2,cy+R+12,t2w,40,20):awx.rect(cx-t2w/2,cy+R+12,t2w,40);awx.fill();awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(t2,cx,cy+R+32);awx.globalAlpha=1}
+ if(seenMark&&performance.now()-seenAt<1500){awx.fillStyle='rgba(16,59,44,.85)';awx.fillRect(0,h-36,w,36);awx.fillStyle='#fff';awx.font='600 15px Inter,Arial,sans-serif';awx.textAlign='center';awx.fillText('Marker found: '+seenMark.toUpperCase(),w/2,h-18)}
  awRaf=requestAnimationFrame(awLoop)}
 
 /* ---------- NEED HELP ---------- */
@@ -514,7 +547,8 @@ $('#inMsg').value=hm;$('#inDest').value=hd;$('#hMsg').textContent=hm;$('#hDest')
 $('#inMsg').addEventListener('input',e=>{$('#hMsg').textContent=e.target.value;store.set('hmsg',e.target.value)});
 $('#inDest').addEventListener('input',e=>{$('#hDest').textContent=e.target.value;store.set('hdest',e.target.value)});
 
-setRoute(route);show(location.hash.slice(1)||'home');
+setRoute(route);
+{const m=/m=(door|turn|seat)/.exec(location.hash+location.search);if(m){const [r,i]=MARK[m[1]];setRoute(r);stepIx=i;show('arrows')}else show(location.hash.slice(1)||'home')}
 }
 </script>
 </body>
