@@ -195,12 +195,12 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
 <!-- CHANGE -->
 <section class="view" id="v-arrows">
  <h1>Arrow guide</h1>
- <div class="tools"><button class="btn p" id="gStart">Automatic guide: OFF</button><button class="btn" id="gTeach">Teach the route</button></div>
+ <div class="tools"><button class="btn" id="gStart">Automatic guide: OFF (tap to turn on)</button><button class="btn" id="gTeach">Teach the route</button></div>
  <div class="tools"><button class="btn" id="sOn">🔊 Sound: ON</button><button class="btn" id="vDn" aria-label="Quieter">Vol −</button><button class="btn" id="vUp" aria-label="Louder">Vol +</button><button class="btn" id="zDn" aria-label="Smaller arrows">Arrow −</button><button class="btn" id="zUp" aria-label="Bigger arrows">Arrow +</button></div>
  <p class="mut" id="gStat" style="margin:0 0 6px"></p>
  <div class="ar" id="awBox">
   <video id="awVid" playsinline muted></video><canvas id="awCv"></canvas>
-  <div class="idle" id="awIdle"><div><p>Camera is off.</p><button class="btn y" id="awStart">Start camera</button></div></div>
+  <div class="idle" id="awIdle"><div><p>Camera is off.</p><button class="btn y" id="awStart">Start the guide</button></div></div>
   <div class="msg" id="awMsg" hidden></div>
  </div>
  <p class="count" id="awStep" style="margin-top:12px"></p>
@@ -325,7 +325,7 @@ const ROUTES={
 /* ---------- STATE ---------- */
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('wp-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wp-'+k,JSON.stringify(v))}catch(e){}}};
-let route=store.get('route','main'), stepIx=0;
+let route=store.get('route2','room'), stepIx=0;
 let calm=store.get('calm',matchMedia('(prefers-reduced-motion: reduce)').matches);
 let voice=store.get('voice',false), big=store.get('big',false);
 
@@ -346,7 +346,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 addEventListener('hashchange',()=>{const m=/m=(door|turn|seat)/.exec(location.hash);if(m&&typeof MARK!=='undefined'){const [r,i]=MARK[m[1]];setRoute(r);stepIx=i;show('arrows')}else show(location.hash.slice(1))});
 
 /* ---------- ROUTE + SETTINGS ---------- */
-function setRoute(r){route=r;store.set('route',r);stepIx=0;
+function setRoute(r){route=r;store.set('route2',r);stepIx=0;
  document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===r));
  $('#routeSummary').textContent=ROUTES[r].steps.map(s=>STEPS[s].title.replace('Optional: ','')).join('  →  ');
  draw();}
@@ -398,7 +398,15 @@ function scene(c,o,labels){
  for(const {z} of boxes.filter(b=>b.z.h<.3))drawBox(c,z,o);
  drawRoute(c,o);
  for(const {z} of boxes.filter(b=>b.z.h>=.3))drawBox(c,z,o);
- if(labels)for(const {z} of boxes)if(z.name){const p=proj(z.lx??z.x+z.w/2,z.ly??z.y+z.d/2,z.h+.2,o);pill(c,z.name,p[0],p[1]-6,o.k)}
+ if(labels)for(const {z} of boxes)if(z.name&&z.id!=='seat'){const p=proj(z.lx??z.x+z.w/2,z.ly??z.y+z.d/2,z.h+.2,o);pill(c,z.name,p[0],p[1]-6,o.k)}
+ // your seat: yellow arrow from above, pointing down
+ {const z=ZONES.find(q=>q.id==='seat'),p=proj(z.x+z.w/2,z.y+z.d/2,z.h+.1,o),k=Math.max(o.k*1.4,13),bob=calm?0:Math.sin(performance.now()/250)*k*.25,
+  tip=p[1]-4+bob,L=k*3.2,W=k*1.1;
+  c.beginPath();c.moveTo(p[0]-W*.35,tip-L);c.lineTo(p[0]+W*.35,tip-L);c.lineTo(p[0]+W*.35,tip-W*.9);c.lineTo(p[0]+W*.8,tip-W*.9);c.lineTo(p[0],tip);c.lineTo(p[0]-W*.8,tip-W*.9);c.lineTo(p[0]-W*.35,tip-W*.9);c.closePath();
+  c.fillStyle='#F2C230';c.fill();c.strokeStyle='#103B2C';c.lineWidth=2;c.stroke();
+  const t='Your seat is here',fs=Math.max(12,Math.min(16,k*.8));c.font='700 '+fs+'px Inter,Arial,sans-serif';const tw=c.measureText(t).width+16,th=fs+10,ty=tip-L-th-4;
+  c.fillStyle='#F2C230';c.beginPath();c.roundRect?c.roundRect(p[0]-tw/2,ty,tw,th,th/2):c.rect(p[0]-tw/2,ty,tw,th);c.fill();c.stroke();
+  c.fillStyle='#17202A';c.textAlign='center';c.textBaseline='middle';c.fillText(t,p[0],ty+th/2+.5)}
 }
 function drawBox(c,z,o){
  const P=(x,y,h)=>proj(x,y,h,o);const x0=z.x,y0=z.y,x1=z.x+z.w,y1=z.y+z.d,h=z.h;
@@ -528,6 +536,7 @@ let SEG=Object.assign({},DEF_SEG,store.get('seg',{}));
 const norm=a=>((a%360)+540)%360-180;
 function say(t){if(!soundOn)return;if(!t||t===lastSaid&&performance.now()-lastSaidAt<6000)return;lastSaid=t;lastSaidAt=performance.now();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;u.volume=vol;speechSynthesis.speak(u)}catch(e){}}
 let permMsg='';
+function gBtn(on){const b=$('#gStart');b.textContent=on?'Automatic guide: ON ✓':'Automatic guide: OFF (tap to turn on)';b.classList.toggle('p',on)}
 function askSensors(){ // both requests must start inside the tap (iPhone rule)
  const ps=[];try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission())}catch(e){}
  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission())}catch(e){}
@@ -558,11 +567,11 @@ setInterval(()=>{if(!guided||route!=='room'||heading==null||base==null)return;co
  if(near&&enough){if(!turnOkSince)turnOkSince=performance.now();else if(performance.now()-turnOkSince>800){stepIx++;segSteps=0;hBuf=[];turnOkSince=0;awRender();say(STEPS[nx].say)}}else turnOkSince=0},250);
 // while teaching, sample the direction you face
 setInterval(()=>{if(teach&&heading!=null&&base!=null)hBuf.push(norm(heading-base))},400);
-$('#gStart').addEventListener('click',async()=>{if(guided){guided=false;$('#gStart').textContent='Automatic guide: OFF';gStatus();return}
- const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=null;teach=false;guided=true;pr.then(gStatus);$('#gTeach').textContent='Teach the route';$('#gStart').textContent='Automatic guide: ON';
+$('#gStart').addEventListener('click',async()=>{if(guided){guided=false;gBtn(false);gStatus();return}
+ const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=null;teach=false;guided=true;pr.then(gStatus);$('#gTeach').textContent='Teach the route';gBtn(true);
  if(!awStream)awStart();awRender();say('Guided walk started. '+STEPS.cpass.say);gStatus()});
 $('#gTeach').addEventListener('click',async()=>{const ids=ROUTES.room.steps;
- if(!teach){const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=null;guided=false;teach=true;pr.then(gStatus);$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
+ if(!teach){const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=null;guided=false;teach=true;pr.then(gStatus);gBtn(false);$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
  const id=ids[stepIx],a=hBuf.length?hBuf.sort((p,q)=>p-q)[hBuf.length>>1]:SEG[id].a;SEG[id]={a:Math.round(a),n:Math.max(1,segSteps)};
  if(stepIx<ids.length-1){stepIx++;segSteps=0;hBuf=[];awRender();if(stepIx===ids.length-1)$('#gTeach').textContent='Save route'}
  else{store.set('seg',SEG);teach=false;$('#gTeach').textContent='Teach the route';stepIx=0;awRender();say('Route saved')}gStatus()});
@@ -571,8 +580,8 @@ async function awStart(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){awMsg('This browser cannot open the camera here. Open the WAYPOINT link directly in Chrome or Safari.');return}
  try{awStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){awMsg('Camera was not allowed. The arrow is still shown below.');return}
  awVid.srcObject=awStream;await awVid.play().catch(()=>{});$('#awIdle').style.display='none';awMsg('');loadQR()}
-function awStop(){guided=false;teach=false;try{$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Teach the route'}catch(e){}if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
-$('#awStart').addEventListener('click',awStart);
+function awStop(){guided=false;teach=false;try{gBtn(false);$('#gTeach').textContent='Teach the route'}catch(e){}if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
+$('#awStart').addEventListener('click',()=>{if(!guided&&!teach)$('#gStart').click();else awStart()});
 function awPathAng(ang,w,h){const x=w/2,y0=h*.96,ym=h*.6,r=Math.max(-100,Math.min(100,ang))*Math.PI/180,L=h*.3;
  if(Math.abs(ang)<8)return[[x,y0],[x,h*.36]];return[[x,y0],[x,ym],[x+Math.sin(r)*L*.35,ym-Math.cos(r)*L*.35],[x+Math.sin(r)*L,ym-Math.cos(r)*L]]}
 function awPath(dir,w,h){const x=w/2,y0=h*.96,ym=h*.58;
@@ -586,7 +595,7 @@ function awLoop(){
  const last=stepIx===ROUTES[route].steps.length-1&&route==='room';
  if(!awStream){awx.fillStyle='#1d2a26';awx.fillRect(0,0,w,h)}
  const up=tilt==null||tilt>45; // phone held up = camera pointing ahead
- if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
+ if(guided&&(heading==null||performance.now()-headAt>3000)){awMsg('Waiting for the compass. If the phone asked, tap Allow. (Settings > Apps > Safari > Motion & Orientation Access must be on.)')}else if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
  let ang=null;if(guided&&route==='room'&&heading!=null&&base!=null){ang=norm(base+SEG[sid].a-heading)}
  const col=ang==null?(dir==='straight'?'#2FBF5B':'#F2C230'):(Math.abs(ang)<20?'#2FBF5B':'#F2C230');const P=ang==null?awPath(dir,w,h):awPathAng(ang,w,h);
  if(!last){
