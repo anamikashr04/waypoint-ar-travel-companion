@@ -194,6 +194,8 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
 <!-- CHANGE -->
 <section class="view" id="v-arrows">
  <h1>Arrow guide</h1>
+ <div class="row" style="margin:6px 0"><button class="btn p" id="gStart">Automatic guide: OFF</button><button class="btn" id="gTeach">Teach the route</button></div>
+ <p class="mut" id="gStat" style="margin:0 0 6px"></p>
  <p class="mut">Hold your phone up and point the camera ahead. An arrow shows which way to go for this step.</p>
  <div class="ar" id="awBox">
   <video id="awVid" playsinline muted></video><canvas id="awCv"></canvas>
@@ -206,6 +208,7 @@ footer{font-size:12px;color:var(--mut);margin-top:22px;line-height:1.45}
  <div class="row" style="margin:8px 0"><span class="mut" style="align-self:center">Set arrow:</span><button class="btn" data-dir="left">← Left</button><button class="btn" data-dir="straight">↑ Straight</button><button class="btn" data-dir="right">Right →</button></div>
  <div class="aw-key"><span><i style="background:#2FBF5B"></i>Green: keep going</span><span><i style="background:#F2C230"></i>Yellow: turn or change</span></div>
  <div class="row"><button class="btn" id="awPrev">← Back</button><button class="btn p" id="awNext">Next →</button></div>
+ <div class="note"><b>Guided walk:</b> stand at the start of the corridor, facing along it, and turn on Automatic guide. The phone uses its compass and counts your steps, so the arrow turns with you, says "turn a little left" or "go straight", and moves to the next step by itself. Tap Teach the route once to walk the real path and save it.</div>
  <div class="note">Tip: print the WAYPOINT markers (Door, Inside, Seat) and tape them in the room. Point the camera at a marker and the arrow for that spot appears. On iPhone you can also scan a marker with the normal Camera app.</div>
  <div class="note">The arrows follow the steps of your planned route. Move to the next step when you reach the place in the photo. The arrows do not use live positioning.</div>
 </section>
@@ -279,6 +282,9 @@ const STEPS={
  room:{dir:'right',say:'Turn right inside the room',img:'room',title:'Enter Room 439',card:['Platform (stand-in)','i-train','g'],stage:3,
   do:'Inside, the desks are in long rows facing the projector screen and whiteboards.',
   notice:['Bright ceiling lights and a shiny floor.','Ceiling fans may be running.','Pinboards full of notes on the walls.']},
+ ccurve:{dir:'left',say:'Bear left where the corridor curves',img:'ccurve',title:'Corridor bend',card:['Start / Home','i-pin','g'],stage:0,
+  do:'Start here. The corridor curves gently to the left, past the mannequins and the plant.',
+  notice:['Mannequins and a plant near the bend.','People may come round the bend towards you.']},
  ccorr:{dir:'straight',say:'Walk straight along the corridor',img:'ccorr',title:'Along the corridor',card:['Start / Home','i-pin','g'],stage:0,
   do:'Walk straight down the corridor. The display boards are on your right.',
   notice:['A long, shiny floor that reflects the lights.','Display boards and posters on the right.','People may walk towards you.']},
@@ -298,7 +304,7 @@ const STEPS={
 const ROUTES={
  main:{label:'Direct route',steps:['lift','atrium','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[7.4,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
- room:{label:'Classroom demo',steps:['ccorr','cdoor','caisle','cseat'],path:[[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
+ room:{label:'Classroom demo',steps:['ccurve','ccorr','cdoor','caisle','cseat'],path:[[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
  quiet:{label:'With a quiet break',steps:['lift','atrium','lounge','lockers','door','room','seat'],
   path:[[1.5,1.5],[3.4,1.5],[5.8,1.5],[5.8,5.6],[5.8,1.5],[11.2,1.5],[11.2,2.2],[13.6,2.2],[15.4,2.2],[15.4,4.2],[20.2,4.2]]},
 };
@@ -478,28 +484,55 @@ const awVid=$('#awVid'),awc=$('#awCv'),awx=awc.getContext('2d');let awStream=nul
 function awMsg(t){const m=$('#awMsg');m.hidden=!t;m.textContent=t||''}
 const dirOv=store.get('dirs',{});function dirOf(id){return dirOv[id]||STEPS[id].dir}
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const id=ROUTES[route].steps[stepIx];dirOv[id]=b.dataset.dir;store.set('dirs',dirOv);awRender()}));
-const MARK={door:['room',1],turn:['room',2],seat:['room',3]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
+const MARK={door:['room',2],turn:['room',3],seat:['room',4]};let seenMark=null,seenAt=0,qrDet=null,lastScan=0,scanCv=null;
 function gotMarker(txt){const m=/m=(door|turn|seat)/.exec(txt||'');if(!m)return;const [r,i]=MARK[m[1]];seenMark=m[1];seenAt=performance.now();
- if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;awRender()}}
+ if(route!==r)setRoute(r);if(stepIx!==i){stepIx=i;segSteps=0;hBuf=[];awRender();if(guided)say(STEPS[ROUTES.room.steps[i]].say)}}
 async function scanMarker(){if(!awStream||awVid.readyState<2)return;const now=performance.now();if(now-lastScan<300)return;lastScan=now;
  try{if('BarcodeDetector' in window){qrDet=qrDet||new BarcodeDetector({formats:['qr_code']});const c=await qrDet.detect(awVid);if(c.length)gotMarker(c[0].rawValue);return}
   if(window.jsQR){scanCv=scanCv||document.createElement('canvas');const w=480,h=Math.round(awVid.videoHeight*480/awVid.videoWidth);scanCv.width=w;scanCv.height=h;const x=scanCv.getContext('2d',{willReadFrequently:true});x.drawImage(awVid,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r)gotMarker(r.data)}}catch(e){}}
 function loadQR(){if('BarcodeDetector' in window||window.jsQR||document.getElementById('jsqr'))return;const sc=document.createElement('script');sc.id='jsqr';sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(sc)}
 function awRender(){const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(stepIx,ids.length-1));const s=STEPS[ids[stepIx]];
- $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(dirOf(ids[stepIx])==='straight'?'Go straight':dirOf(ids[stepIx])==='left'?'Turn left':'Turn right');
+ $('#awStep').textContent='Step '+(stepIx+1)+' of '+ids.length+' · '+(typeof guided!=='undefined'&&guided?'Automatic':(dirOf(ids[stepIx])==='straight'?'Go straight':dirOf(ids[stepIx])==='left'?'Turn left':'Turn right'));
  $('#awTitle').textContent=s.title;$('#awDo').textContent=s.say+'. '+s.do;$('#awPrev').disabled=stepIx===0;
  $('#awNext').textContent=stepIx===ids.length-1?'Finish ✓':'Next →';if(voice)try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say+'. '+s.title);u.rate=.9;speechSynthesis.speak(u)}catch(e){}
  if(!awRaf)awLoop()}
 $('#awPrev').addEventListener('click',()=>{stepIx--;awRender()});
 $('#awNext').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if(stepIx<n-1){stepIx++;awRender()}else{stepIx=0;show('home')}});
-addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta});
+addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)heading=(360-e.alpha)%360});
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null)heading=(360-e.alpha)%360});
+/* guided walk: compass + step counter (dead reckoning), no live positioning */
+let pendLab='',pendAt=0,heading=null,guided=false,teach=false,base=null,segSteps=0,lastPeak=0,accF=9.8,above=false,lastSaid='',lastSaidAt=0,hBuf=[];
+const DEF_SEG={ccurve:{a:-30,n:4},ccorr:{a:-30,n:12},cdoor:{a:60,n:3},caisle:{a:60,n:7},cseat:{a:-30,n:3}};
+let SEG=Object.assign({},DEF_SEG,store.get('seg',{}));
+const norm=a=>((a%360)+540)%360-180;
+function say(t){if(!t||t===lastSaid&&performance.now()-lastSaidAt<6000)return;lastSaid=t;lastSaidAt=performance.now();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+async function askSensors(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}}
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const m=Math.hypot(g.x,g.y,g.z);accF=accF*.8+m*.2;const now=performance.now();
+ if(!above&&accF>11.2&&now-lastPeak>320){above=true;lastPeak=now;onStep()}else if(above&&accF<10.2)above=false});
+function onStep(){if(!(guided||teach))return;segSteps++;if(heading!=null&&base!=null)hBuf.push(norm(heading-base));
+ if(guided&&route==='room'){const id=ROUTES.room.steps[stepIx],sg=SEG[id];const left=sg.n-segSteps;const nx=ROUTES.room.steps[stepIx+1];
+  if(nx&&left===3){const t=norm(SEG[nx].a-sg.a);if(Math.abs(t)>30)say('In three steps, turn '+(t>0?'right':'left'))}
+  if(left<=0&&nx){stepIx++;segSteps=0;hBuf=[];awRender();say(STEPS[ROUTES.room.steps[stepIx]].say)}}
+ gStatus()}
+function gStatus(){const el=$('#gStat');if(!el)return;if(!(guided||teach)){el.textContent='';return}const id=ROUTES[route].steps[stepIx];
+ el.textContent=(teach?'Teaching: walk, and tap "Next point here" at each change. ':'Guided walk on. ')+'Steps in this part: '+segSteps+(guided&&SEG[id]?' of '+SEG[id].n:'')+(heading==null?' · compass not available':'')}
+$('#gStart').addEventListener('click',async()=>{if(guided){guided=false;$('#gStart').textContent='Automatic guide: OFF';gStatus();return}
+ await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=heading;teach=false;guided=true;$('#gTeach').textContent='Teach the route';$('#gStart').textContent='Automatic guide: ON';
+ if(!awStream)awStart();awRender();say('Guided walk started. '+STEPS.ccurve.say);gStatus()});
+$('#gTeach').addEventListener('click',async()=>{const ids=ROUTES.room.steps;
+ if(!teach){await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=heading;guided=false;teach=true;$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
+ const id=ids[stepIx],a=hBuf.length?hBuf.sort((p,q)=>p-q)[hBuf.length>>1]:SEG[id].a;SEG[id]={a:Math.round(a),n:Math.max(1,segSteps)};
+ if(stepIx<ids.length-1){stepIx++;segSteps=0;hBuf=[];awRender();if(stepIx===ids.length-1)$('#gTeach').textContent='Save route'}
+ else{store.set('seg',SEG);teach=false;$('#gTeach').textContent='Teach the route';stepIx=0;awRender();say('Route saved')}gStatus()});
 async function awStart(){
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){awMsg('This browser cannot open the camera here. Open the WAYPOINT link directly in Chrome or Safari.');return}
  try{awStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){awMsg('Camera was not allowed. The arrow is still shown below.');return}
  awVid.srcObject=awStream;await awVid.play().catch(()=>{});$('#awIdle').style.display='none';awMsg('');loadQR()}
-function awStop(){if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
+function awStop(){guided=false;teach=false;try{$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Teach the route'}catch(e){}if(awStream){awStream.getTracks().forEach(t=>t.stop());awStream=null}awVid.srcObject=null;$('#awIdle').style.display='';cancelAnimationFrame(awRaf);awRaf=0;awMsg('')}
 $('#awStart').addEventListener('click',awStart);
+function awPathAng(ang,w,h){const x=w/2,y0=h*.96,ym=h*.6,r=Math.max(-100,Math.min(100,ang))*Math.PI/180,L=h*.3;
+ if(Math.abs(ang)<8)return[[x,y0],[x,h*.36]];return[[x,y0],[x,ym],[x+Math.sin(r)*L*.35,ym-Math.cos(r)*L*.35],[x+Math.sin(r)*L,ym-Math.cos(r)*L]]}
 function awPath(dir,w,h){const x=w/2,y0=h*.96,ym=h*.58;
  if(dir==='straight')return[[x,y0],[x,h*.38]];
  const s=dir==='left'?-1:1;return[[x,y0],[x,ym],[x+s*w*.08,ym-h*.07],[x+s*w*.36,ym-h*.1]]}
@@ -512,7 +545,8 @@ function awLoop(){
  if(!awStream){awx.fillStyle='#1d2a26';awx.fillRect(0,0,w,h)}
  const up=tilt==null||tilt>45; // phone held up = camera pointing ahead
  if(!up){awMsg('Lift your phone up and point the camera ahead.')}else if(awStream)awMsg('');
- const col=dir==='straight'?'#2FBF5B':'#F2C230';const P=awPath(dir,w,h);
+ let ang=null;if(guided&&route==='room'&&heading!=null&&base!=null){ang=norm(base+SEG[sid].a-heading)}
+ const col=ang==null?(dir==='straight'?'#2FBF5B':'#F2C230'):(Math.abs(ang)<20?'#2FBF5B':'#F2C230');const P=ang==null?awPath(dir,w,h):awPathAng(ang,w,h);
  if(!last){
  // floor path
  awx.globalAlpha=up?1:.25;awx.lineCap='round';awx.lineJoin='round';
@@ -529,12 +563,13 @@ function awLoop(){
  awx.save();awx.translate(e[0],e[1]);awx.rotate(an);awx.beginPath();awx.moveTo(hs,0);awx.lineTo(-hs*.6,-hs*.8);awx.lineTo(-hs*.6,hs*.8);awx.closePath();
  awx.fillStyle=col;awx.fill();awx.strokeStyle='#103B2C';awx.lineWidth=3;awx.stroke();awx.restore();
  // label
- const lab=dir==='straight'?'Go straight':dir==='left'?'Turn left':'Turn right';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
+ let lab=dir==='straight'?'Go straight':dir==='left'?'Turn left':'Turn right';
+ if(ang!=null){const a=Math.abs(ang),sd=ang>0?'right':'left';lab=a<20?'Go straight':a<60?'Turn a little '+sd:a<135?'Turn '+sd:'Turn around';if(!last&&up){if(lab!==pendLab){pendLab=lab;pendAt=performance.now()}else if(performance.now()-pendAt>900)say(lab)}}awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';
  const tw=awx.measureText(lab).width+28,th=Math.max(34,w*.08);awx.fillStyle=col;awx.strokeStyle='#103B2C';awx.lineWidth=2;
  awx.beginPath();awx.roundRect?awx.roundRect(w/2-tw/2,14,tw,th,th/2):awx.rect(w/2-tw/2,14,tw,th);awx.fill();awx.stroke();
  awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(lab,w/2,14+th/2+1);awx.globalAlpha=1;
  }
- if(last){const R=Math.min(w,h)*.2,cx=w/2,cy=h*.5;awx.globalAlpha=.95;awx.fillStyle='#2FBF5B';awx.strokeStyle='#103B2C';awx.lineWidth=5;awx.beginPath();awx.arc(cx,cy,R,0,7);awx.fill();awx.stroke();
+ if(last){if(guided)say('You have arrived. Sit here.');const R=Math.min(w,h)*.2,cx=w/2,cy=h*.5;awx.globalAlpha=.95;awx.fillStyle='#2FBF5B';awx.strokeStyle='#103B2C';awx.lineWidth=5;awx.beginPath();awx.arc(cx,cy,R,0,7);awx.fill();awx.stroke();
   awx.strokeStyle='#fff';awx.lineWidth=R*.18;awx.lineCap='round';awx.beginPath();awx.moveTo(cx-R*.45,cy);awx.lineTo(cx-R*.1,cy+R*.35);awx.lineTo(cx+R*.5,cy-R*.35);awx.stroke();
   awx.fillStyle='rgba(255,248,233,.95)';const t2='You have arrived. Sit here.';awx.font='700 '+Math.round(Math.max(16,w*.05))+'px Inter,Arial,sans-serif';const t2w=awx.measureText(t2).width+28;
   awx.beginPath();awx.roundRect?awx.roundRect(cx-t2w/2,cy+R+12,t2w,40,20):awx.rect(cx-t2w/2,cy+R+12,t2w,40);awx.fill();awx.fillStyle='#17202A';awx.textAlign='center';awx.textBaseline='middle';awx.fillText(t2,cx,cy+R+32);awx.globalAlpha=1}
