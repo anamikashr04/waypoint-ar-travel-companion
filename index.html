@@ -511,8 +511,8 @@ function awRender(){const ids=ROUTES[route].steps;stepIx=Math.max(0,Math.min(ste
  if(!awRaf)awLoop()}
 $('#awPrev').addEventListener('click',()=>{stepIx--;awRender()});
 $('#awNext').addEventListener('click',()=>{const n=ROUTES[route].steps.length;if(stepIx<n-1){stepIx++;awRender()}else{stepIx=0;show('home')}});
-addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)heading=(360-e.alpha)%360});
-addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null)heading=(360-e.alpha)%360});
+addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt=e.beta;if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)heading=(360-e.alpha)%360;if(heading!=null){headAt=performance.now();if((guided||teach)&&base==null)base=heading}});
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){heading=(360-e.alpha)%360;headAt=performance.now();if((guided||teach)&&base==null)base=heading}});
 /* guided walk: compass + step counter (dead reckoning), no live positioning */
 let soundOn=store.get('sound',true),vol=store.get('vol',1),asz=store.get('asz',1);
 function sndUI(){$('#sOn').textContent=soundOn?'🔊 Sound: ON':'🔇 Sound: OFF';$('#vDn').disabled=!soundOn||vol<=.21;$('#vUp').disabled=!soundOn||vol>=1}
@@ -522,26 +522,47 @@ $('#vDn').addEventListener('click',()=>{vol=Math.max(.2,Math.round((vol-.2)*10)/
 $('#vUp').addEventListener('click',()=>{vol=Math.min(1,Math.round((vol+.2)*10)/10);store.set('vol',vol);sndUI();lastSaid='';say('Volume up')});
 $('#zDn').addEventListener('click',()=>{asz=Math.max(.6,asz-.2);store.set('asz',asz)});
 $('#zUp').addEventListener('click',()=>{asz=Math.min(1.8,asz+.2);store.set('asz',asz)})},0);
-let pendLab='',pendAt=0,heading=null,guided=false,teach=false,base=null,segSteps=0,lastPeak=0,accF=9.8,above=false,lastSaid='',lastSaidAt=0,hBuf=[];
+let pendLab='',pendAt=0,heading=null,guided=false,teach=false,base=null,segSteps=0,lastPeak=0,accF=0,above=false,lastSaid='',lastSaidAt=0,hBuf=[];
 const DEF_SEG={cpass:{a:0,n:5},clobby:{a:-90,n:3},clobby2:{a:-90,n:10},cbend:{a:-160,n:4},ccurve:{a:-185,n:4},ccorr:{a:-180,n:14},cdoor:{a:-90,n:3},caisle:{a:-90,n:7},cseat:{a:-180,n:3}};
 let SEG=Object.assign({},DEF_SEG,store.get('seg',{}));
 const norm=a=>((a%360)+540)%360-180;
 function say(t){if(!soundOn)return;if(!t||t===lastSaid&&performance.now()-lastSaidAt<6000)return;lastSaid=t;lastSaidAt=performance.now();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;u.volume=vol;speechSynthesis.speak(u)}catch(e){}}
-async function askSensors(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}}
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const m=Math.hypot(g.x,g.y,g.z);accF=accF*.8+m*.2;const now=performance.now();
- if(!above&&accF>11.2&&now-lastPeak>320){above=true;lastPeak=now;onStep()}else if(above&&accF<10.2)above=false});
+let permMsg='';
+function askSensors(){ // both requests must start inside the tap (iPhone rule)
+ const ps=[];try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission())}catch(e){}
+ try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission())}catch(e){}
+ return Promise.allSettled(ps).then(r=>{permMsg=r.some(x=>x.status==='rejected'||x.value==='denied')?'Motion access was refused. On iPhone: Settings > Apps > Safari > Advanced > Website Data, remove this site, then reload and tap Allow.':''})}
+let motionAt=0,headAt=0;
+addEventListener('devicemotion',e=>{let m=null;const a=e.acceleration,g=e.accelerationIncludingGravity;
+ if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else if(g&&g.x!=null)m=Math.abs(Math.hypot(g.x,g.y,g.z)-9.81);if(m==null)return;
+ motionAt=performance.now();accF=accF*.5+m*.5;const now=motionAt;
+ if(!above&&accF>1.1&&now-lastPeak>280){above=true;lastPeak=now;onStep()}else if(above&&accF<.7)above=false});
 function onStep(){if(!(guided||teach))return;segSteps++;if(heading!=null&&base!=null)hBuf.push(norm(heading-base));
  if(guided&&route==='room'){const id=ROUTES.room.steps[stepIx],sg=SEG[id];const left=sg.n-segSteps;const nx=ROUTES.room.steps[stepIx+1];
   if(nx&&left===3){const t=norm(SEG[nx].a-sg.a);if(Math.abs(t)>30)say('In three steps, turn '+(t>0?'right':'left'))}
   if(left<=0&&nx){stepIx++;segSteps=0;hBuf=[];awRender();say(STEPS[ROUTES.room.steps[stepIx]].say)}}
  gStatus()}
-function gStatus(){const el=$('#gStat');if(!el)return;if(!(guided||teach)){el.textContent='';return}const id=ROUTES[route].steps[stepIx];
- el.textContent=(teach?'Teaching: walk, and tap "Next point here" at each change. ':'Guided walk on. ')+'Steps in this part: '+segSteps+(guided&&SEG[id]?' of '+SEG[id].n:'')+(heading==null?' · compass not available':'')}
+function gStatus(){const el=$('#gStat');if(!el)return;if(!(guided||teach)){el.innerHTML=permMsg?'<b>'+permMsg+'</b>':'';return}
+ const ids=ROUTES.room.steps,id=ids[stepIx],now=performance.now(),hOK=heading!=null&&now-headAt<3000,mOK=now-motionAt<3000;
+ const tgt=base!=null&&SEG[id]?((base+SEG[id].a)%360+360)%360:null,nx=ids[stepIx+1];
+ el.innerHTML=(teach?'<b>Teaching the route.</b> Walk, and tap <b>Next point here</b> where the path changes.<br>':'<b>Automatic guide on.</b><br>')+
+  'Part '+(stepIx+1)+' of '+ids.length+': '+STEPS[id].title+' · steps '+segSteps+(guided?' of '+SEG[id].n:'')+'<br>'+
+  'Facing '+(hOK?Math.round(heading)+'°':'–')+(guided&&tgt!=null?' · way to go '+Math.round(tgt)+'°':'')+(nx?'<br>Next: '+STEPS[nx].say:'')+'<br>'+
+  (hOK?'Compass ✓':'<b>Compass: no signal</b>')+' · '+(mOK?'Step counter ✓':'<b>Step counter: no signal</b>')+(permMsg?'<br><b>'+permMsg+'</b>':'')}
+setInterval(gStatus,500);
+// turn detection: if the next part needs a real turn and you have turned that way, move on
+let turnOkSince=0;
+setInterval(()=>{if(!guided||route!=='room'||heading==null||base==null)return;const ids=ROUTES.room.steps,id=ids[stepIx],nx=ids[stepIx+1];if(!nx)return;
+ const turn=Math.abs(norm(SEG[nx].a-SEG[id].a));if(turn<45){turnOkSince=0;return}
+ const near=Math.abs(norm(base+SEG[nx].a-heading))<30,enough=segSteps>=SEG[id].n*.5||performance.now()-motionAt>3000;
+ if(near&&enough){if(!turnOkSince)turnOkSince=performance.now();else if(performance.now()-turnOkSince>800){stepIx++;segSteps=0;hBuf=[];turnOkSince=0;awRender();say(STEPS[nx].say)}}else turnOkSince=0},250);
+// while teaching, sample the direction you face
+setInterval(()=>{if(teach&&heading!=null&&base!=null)hBuf.push(norm(heading-base))},400);
 $('#gStart').addEventListener('click',async()=>{if(guided){guided=false;$('#gStart').textContent='Automatic guide: OFF';gStatus();return}
- await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=heading;teach=false;guided=true;$('#gTeach').textContent='Teach the route';$('#gStart').textContent='Automatic guide: ON';
+ const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;base=null;teach=false;guided=true;pr.then(gStatus);$('#gTeach').textContent='Teach the route';$('#gStart').textContent='Automatic guide: ON';
  if(!awStream)awStart();awRender();say('Guided walk started. '+STEPS.cpass.say);gStatus()});
 $('#gTeach').addEventListener('click',async()=>{const ids=ROUTES.room.steps;
- if(!teach){await askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=heading;guided=false;teach=true;$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
+ if(!teach){const pr=askSensors();if(route!=='room')setRoute('room');stepIx=0;segSteps=0;hBuf=[];base=null;guided=false;teach=true;pr.then(gStatus);$('#gStart').textContent='Automatic guide: OFF';$('#gTeach').textContent='Next point here';if(!awStream)awStart();awRender();gStatus();return}
  const id=ids[stepIx],a=hBuf.length?hBuf.sort((p,q)=>p-q)[hBuf.length>>1]:SEG[id].a;SEG[id]={a:Math.round(a),n:Math.max(1,segSteps)};
  if(stepIx<ids.length-1){stepIx++;segSteps=0;hBuf=[];awRender();if(stepIx===ids.length-1)$('#gTeach').textContent='Save route'}
  else{store.set('seg',SEG);teach=false;$('#gTeach').textContent='Teach the route';stepIx=0;awRender();say('Route saved')}gStatus()});
